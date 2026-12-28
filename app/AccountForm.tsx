@@ -1,6 +1,7 @@
 'use client'
-import {useEffect,useState,type FormEvent} from 'react'
-import {ArrowLeft,ArrowRight,Eye,EyeOff,LockKeyhole,Mail,MailCheck,ShieldCheck,UserRound} from 'lucide-react'
+import {useEffect,useRef,useState,type FormEvent} from 'react'
+import {ArrowLeft,ArrowRight,Check,Copy,ExternalLink,Eye,EyeOff,LockKeyhole,Mail,MailCheck,ShieldCheck,UserRound,X} from 'lucide-react'
+import {browserLogin,type BrowserLogin} from './mobile-login'
 import SignOut,{useSignedInTab} from './SignOut'
 import {social,none,type Providers,type Platform,isPlatform} from './social'
 import {useLanguage} from './language'
@@ -32,12 +33,45 @@ function Password({label,name,auto,min}:{label:string;name:string;auto:string;mi
  </div>
 }
 
+export function BrowserChoice({choice,close,proceed}:{choice:BrowserLogin;close:()=>void;proceed:()=>void}){
+ const {t}=useLanguage()
+ const dialog=useRef<HTMLDialogElement>(null)
+ const [status,setStatus]=useState<'ready'|'copied'|'manual'>('ready')
+ useEffect(()=>{
+   const el=dialog.current
+   if(el&&!el.open)el.showModal()
+ },[])
+ async function copy(){
+   try{await navigator.clipboard.writeText(choice.link);setStatus('copied')}
+   catch{setStatus('manual')}
+ }
+ const label=social.find(([key])=>key===choice.provider)![1]
+ return <dialog className="browser-choice" ref={dialog} aria-labelledby="browser-title" aria-describedby="browser-info"
+   onClose={close} onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close()}}>
+   <div>
+    <header>
+     <img src={'/'+choice.provider+'.svg'} width={22} height={22} alt=""/>
+     <h2 id="browser-title">{t('Continue with {0}',label)}</h2>
+     <button type="button" className="icon" aria-label={t('Close')} onClick={()=>dialog.current?.close()}><X size={18}/></button>
+    </header>
+    <p id="browser-info">{t(choice.chrome?'This app may block sign-in. Open Bidly in Chrome or paste the link into your browser.':'This app may block sign-in. Copy the link and paste it into Safari.')}</p>
+    {choice.chrome&&<a className="btn primary" href={choice.chrome} rel="noreferrer"><ExternalLink size={17}/>{t('Open in Chrome')}</a>}
+    <button type="button" className={choice.chrome?'btn outline':'btn primary'} onClick={copy} aria-live="polite">
+     {status==='copied'?<Check size={17}/>:<Copy size={17}/>}{t(status==='copied'?'Link copied':'Copy link')}
+    </button>
+    {status==='manual'&&<input readOnly autoFocus aria-label={t('Copy link')} value={choice.link} onFocus={e=>e.currentTarget.select()} onClick={e=>e.currentTarget.select()}/>}
+    <button type="button" className="auth-link" onClick={()=>{dialog.current?.close();proceed()}}>{t('Continue here')}</button>
+   </div>
+ </dialog>
+}
+
 export function AccountForm({data,auction,options=none,mode='signin',failed,uid,suggestion=''}:AccountProps){
  const {t,language}=useLanguage()
  useSignedInTab(!!uid)
  useEffect(()=>{if(!uid)forgetChat()},[uid])
  const [state,view]=useState<Mode>(mode)
  const [busy,working]=useState('')
+ const [choice,setChoice]=useState<BrowserLogin|null>(null)
  const [error,fail]=useState(failed?messages.expired:'')
  const [identifier,setIdentifier]=useState('')
  const [username,setUsername]=useState(suggestion)
@@ -60,6 +94,13 @@ export function AccountForm({data,auction,options=none,mode='signin',failed,uid,
  const hint=state==='setup'?'Choose a separate passphrase for encrypted messages. Keep it safe. Resetting your password won’t recover it.':
   state==='unlock'?'Enter your chat passphrase on this device.':state==='forgot'?'We’ll send a password reset link to your email.':
   state==='register'?'Verify your email to start bidding and selling.':state==='signin'?(data?'Sign in to return to this auction. You can review your bid before confirming.':'Bid, ask a seller, or start an auction.'):''
+ function chooseProvider(provider:Platform){
+   if(busy)return
+   const next=typeof HTMLDialogElement!=='undefined'&&typeof HTMLDialogElement.prototype.showModal==='function'&&
+    browserLogin(navigator.userAgent,location.origin,provider,{pass:data?.code,auction:id,register:state==='register'})
+   if(next)setChoice(next)
+   else void send(undefined,provider)
+ }
  async function send(event?:FormEvent<HTMLFormElement>,provider?:Platform){
   event?.preventDefault()
   if(busy)return
@@ -118,7 +159,8 @@ export function AccountForm({data,auction,options=none,mode='signin',failed,uid,
       {regular&&<>
         <div className="auth-providers">{social.map(([key,name])=><button type="button" key={key}
          disabled={!!busy||!options[key]} aria-label={t('Continue with {0}',name)} title={!options[key]?t('This option is not available yet.'):undefined}
-         onClick={()=>send(undefined,key)}>{busy===key?<Spinner/>:<img src={'/'+key+'.svg'} alt="" width={19} height={19}/>}{name}</button>)}</div>
+         onClick={()=>chooseProvider(key)}>{busy===key?<Spinner/>:<img src={'/'+key+'.svg'} alt="" width={19} height={19}/>}{name}</button>)}</div>
+        {choice&&<BrowserChoice choice={choice} close={()=>setChoice(null)} proceed={()=>void send(undefined,choice.provider)}/>}
         {error&&providerError&&regular&&<p className="auth-error provider-notice" role="alert">{t(error)}</p>}
         {!!disabledProviders&&<p className="auth-unavailable">{t('{0} not enabled yet.',disabledProviders)}</p>}
         <div className="auth-or">{state==='signin'?t('or sign in with a password'):t('or use email')}</div>
