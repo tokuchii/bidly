@@ -5,7 +5,7 @@ A Next.js auction marketplace for Vercel and Supabase PostgreSQL. Buyers and sel
 ## Member experience
 
 - Guests see only the login page or an auction pass reached through its share link. A pass identifies a listing. It does not certify a seller.
-- Sign in with **Username or email** and a password, or choose **Google** or **GitHub**. To register by email, choose **Create an account**, enter a username, email and password of at least 12 characters, and open the confirmation link in the same browser. **Forgot password?** uses your registered email.
+- Sign in with **Username or email** and a password, or choose **Google**, **GitHub** or **Facebook**. To register by email, choose **Create an account**, enter a username, email and password of at least 12 characters, and open the confirmation link in the same browser. **Forgot password?** uses your registered email.
 - After verification, confirm your username during profile setup. Use 3–30 English letters, numbers or underscores. The name is saved in lowercase and becomes yours when setup succeeds. You can choose another if it is taken. Existing profiles without a username can add one without changing their chat key.
 - Select your avatar → **Connected accounts** to see verified sign-in identities, connect another provider if enabled or set a password after joining through a social provider. Use the same verified email across providers when possible.
 - Use **Sign out** in the account menu or **Connected accounts**. This clears the current browser session and notifies other Bidly tabs in the same browser. Other devices stay signed in.
@@ -28,6 +28,7 @@ These steps require the project owner's accounts. Do not share OAuth secrets, em
 3. Register a separate web client with each provider. An enabled switch and an HTTP redirect alone do not prove that the provider accepts the client. The callback that goes in the provider consoles is `https://arryeagmrxfjguuhyeic.supabase.co/auth/v1/callback` for Bidly. Substitute your own project host for another installation. Enable email access, configure the intended audience and put the OAuth credentials in Supabase.
    - For [Google](https://console.cloud.google.com/auth/clients), select the Web client whose ID matches Supabase. Add the Supabase callback under **Authorized redirect URIs**. A JavaScript origin alone is insufficient.
    - For [GitHub](https://github.com/settings/developers), use an OAuth App with its Client ID and secret. A repository connection is separate from social sign-in.
+   - For [Facebook](https://developers.facebook.com/apps/), use the numeric App ID and App Secret. Add the Supabase callback to **Valid OAuth Redirect URIs** and enable email access.
 4. To allow members to attach another identity from their account page, enable **Manual Linking** in Supabase Auth. Sign-in is a separate flow. The app displays identities returned by Supabase. It does not merge profiles based on user input. If manual linking is off, Supabase can still automatically link eligible identities with the same verified email.
 5. Check each provider with a consenting account and verify the actual email confirmation, login, recovery and sign-out flows. The smoke tests stop before external consent and do not send email. Confirm that returning from a shared card opens the right auction with no bid submitted.
 
@@ -68,11 +69,12 @@ The local flow script uses a loopback authentication test double on port 54381 a
 - Up to 200 recent messages per thread and 100 recent bids are shown. The app polls while the page is visible. It does not provide background push notifications.
 - JPEG uploads are compressed in the browser and stored transactionally in PostgreSQL. Monitor storage before expanding usage. Plan moderation, dispute handling, backup tests and capacity checks before a commercial rollout.
 
-Provider icons are from [Auth.js Google](https://authjs.dev/img/providers/google.svg) and [Auth.js GitHub](https://authjs.dev/img/providers/github.svg). Each brand retains its rights. The original Bidly glass artwork, sound, font and dependency notices are included.
+Provider icons are from [Auth.js Google](https://authjs.dev/img/providers/google.svg), [Auth.js GitHub](https://authjs.dev/img/providers/github.svg) and [Auth.js Facebook](https://authjs.dev/img/providers/facebook.svg). Each brand retains its rights. The original Bidly glass artwork, sound, font and dependency notices are included.
 
 ## References
 
 - [Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+- [Facebook sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-facebook)
 - [GitHub sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-github)
 - [Email delivery](https://supabase.com/docs/guides/auth/auth-smtp)
 - [Auth redirects](https://supabase.com/docs/guides/auth/redirect-urls)

@@ -132,11 +132,16 @@ test('Login, signup, reset, provider availability and private chat setup render 
   assert.ok(login.includes(t('Forgot password?'))&&login.includes(t('Create an account')))
   assert.ok(login.includes('type="text" id="identifier"')&&login.includes('autoComplete="current-password"')&&login.includes('autoComplete="username"'))
   assert.ok(!login.includes('type="email"')&&login.includes(t('Username or email')))
-  for (const platform of ['Google','GitHub']){
+  for (const platform of ['Google','GitHub','Facebook']){
     assert.ok(login.includes(t('Continue with {0}',platform))&&login.includes('src="/'+platform.toLowerCase()+'.svg"'))
   }
-  assert.equal(login.match(/width="19" height="19"/g)?.length,2)
-  for(const mode of ['signin','register'])assert.doesNotMatch(view(mode),/src="\/(facebook|x)\.svg"/i)
+  for(const mode of ['signin','register']){
+   const page=view(mode)
+   assert.equal(page.match(/width="19" height="19"/g)?.length,3)
+   assert.ok(page.includes(t('Continue with {0}','Facebook')))
+   assert.doesNotMatch(page,/src="\/x\.svg"/i)
+  }
+  assert.ok(view('signin',{...options,facebook:false}).includes(t('{0} not enabled yet.','Facebook')))
   for(const mode of ['setup','name','unlock','update']){
     assert.ok(view(mode).includes('action="/api/auth?logout=1"')&&view(mode).includes(t('Sign out')))
   }
@@ -159,9 +164,9 @@ test('Connected accounts shows only verified identities as connected in every la
   const page=renderToStaticMarkup(React.createElement(LanguageProvider,{initial:language},React.createElement(Connections,{username:'alice_01',email:'me@example.invalid',linked:['google'],options,failed:false})))
   assert.ok(page.includes(t('Connected accounts'))&&page.includes('@alice_01'))
   assert.ok(page.includes(t('Connected'))&&!page.includes(t('Connect {0}','Google')))
-  for(const name of ['GitHub'])assert.ok(page.includes(t('Connect {0}',name)))
+  for(const name of ['GitHub','Facebook'])assert.ok(page.includes(t('Connect {0}',name)))
   assert.ok(page.includes('href="/login?reset=1"'))
-  assert.doesNotMatch(page,/src="\/(facebook|x)\.svg"/i)
+  assert.doesNotMatch(page,/src="\/x\.svg"/i)
   assert.ok(page.includes('action="/api/auth?logout=1"')&&page.includes(t('Sign out')))
  }
 })

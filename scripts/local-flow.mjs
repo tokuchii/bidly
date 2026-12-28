@@ -21,7 +21,7 @@ const server=createServer(async(req,res)=>{
  if(url.pathname==='/auth/v1/settings')return respond({external:{email:true,google:true,github:true,facebook:true,twitter:true,x:true},disable_signup:false})
  if(url.pathname==='/auth/v1/authorize'){
   const provider=url.searchParams.get('provider')
-  const hosts={google:'accounts.google.com',github:'github.com'}
+  const hosts={google:'accounts.google.com',github:'github.com',facebook:'www.facebook.com'}
   const client_id=badSetup?'wrong':provider==='google'?'test.apps.googleusercontent.com':'123456789101112'
   const dest=new URL('https://'+hosts[provider]+'/authorize')
   dest.search=new URLSearchParams({client_id,redirect_uri:service+'/auth/v1/callback'})
@@ -44,6 +44,7 @@ const server=createServer(async(req,res)=>{
   if(req.headers.authorization!=='Bearer local-test-access')return respond({message:'No session'},401)
   link=url.searchParams
   if(!manual)return respond({code:400,error_code:'manual_linking_disabled',msg:'Manual linking is disabled'},400)
+  if(link.get('provider')==='facebook')return respond({url:'https://www.facebook.com/dialog/oauth?client_id=123456789012345&redirect_uri='+service+'/auth/v1/callback'})
   return respond({url:'https://github.com/login/oauth/authorize?client_id=local-test-client&redirect_uri='+service+'/auth/v1/callback'})
  }
  if(url.pathname==='/auth/v1/user'){
@@ -92,7 +93,7 @@ try{
  await post('oauth',{provider:'unknown'},400)
  await post('link',{provider:'github'},401)
  assert.equal((await send('/account/connections',null,307)).pathname,'/login')
- for(const provider of ['google','github']){
+ for(const provider of ['google','github','facebook']){
   const auth=new URL((await post('oauth',{provider})).url)
   assert.equal(auth.origin,service)
   assert.equal(auth.searchParams.get('provider'),provider)
@@ -101,7 +102,7 @@ try{
   jar.clear()
  }
  badSetup=true
- for(const provider of ['google','github'])assert.equal((await post('oauth',{provider},409)).state,'configuration')
+ for(const provider of ['google','github','facebook'])assert.equal((await post('oauth',{provider},409)).state,'configuration')
  badSetup=false
  await post('register',{username:'bad@name',email,password},400)
  assert.equal((await post('register',{username,email,password})).state,'check')
@@ -123,20 +124,23 @@ try{
  assert.equal((await send(dst.pathname+dst.search,null,307)).searchParams.get('auction'),auction)
  assert.match(await send('/account/connections'),/Connected accounts/)
  assert.equal((await post('link',{provider:'google'},409)).state,'linked')
- for(const provider of ['facebook','x']){
+ for(const provider of ['x','twitter']){
   for(const action of ['oauth','link'])assert.equal((await post(action,{provider},400)).state,'invalid')
  }
  assert.equal((await post('link',{provider:'github'},409)).state,'manual')
  manual=true
- const provider=new URL((await post('link',{provider:'github'})).url)
- assert.equal(provider.hostname,'github.com')
- assert.equal(link.get('redirect_to'),site+'/auth/callback')
- assert.ok(link.get('code_challenge'))
- user.identities.push({provider:'github'})
- const linked=await send('/auth/callback?code=local-link',null,303)
- assert.equal(linked.pathname,'/account/connections')
- assert.equal(linked.searchParams.get('linked'),'github')
- assert.doesNotMatch(await send(linked.pathname+linked.search),/Connect GitHub/)
+ for(const [provider,host,label] of [['github','github.com','GitHub'],['facebook','www.facebook.com','Facebook']]){
+  const redirect=new URL((await post('link',{provider})).url)
+  assert.equal(redirect.hostname,host)
+  assert.equal(link.get('redirect_to'),site+'/auth/callback')
+  assert.ok(link.get('code_challenge'))
+  user.identities.push({provider})
+  const linked=await send('/auth/callback?code=local-link',null,303)
+  assert.equal(linked.pathname,'/account/connections')
+  assert.equal(linked.searchParams.get('linked'),provider)
+  assert.ok(!(await send(linked.pathname+linked.search)).includes('Connect '+label))
+  assert.equal((await post('link',{provider},409)).state,'linked')
+ }
  const form=formHeaders
  const path='/api/auth?logout=1'
  await send(path,new URLSearchParams(),403,{...form,'Sec-Fetch-Site':'cross-site'})

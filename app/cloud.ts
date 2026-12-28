@@ -26,7 +26,7 @@ export async function providers(){
   if(!res.ok)return off
   const {external,disable_signup}=await res.json()
   return {email:external?.email===true,google:external?.google===true,github:external?.github===true,
-   signup:disable_signup===false}
+   facebook:external?.facebook===true,signup:disable_signup===false}
  }catch{return off}
 }
 export async function rpc(name:string,params:Record<string,unknown>){

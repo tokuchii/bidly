@@ -7,26 +7,27 @@ const login=await call('/login')
 assert.equal(login.status,200)
 const body=await login.text()
 assert.ok(body.includes('Username or email')&&body.includes('autoComplete="username"')&&body.includes('autoComplete="current-password"'))
-for(const provider of ['Google','GitHub']){
+for(const provider of ['Google','GitHub','Facebook']){
  const button=body.match(new RegExp('<button[^>]*aria-label="Continue with '+provider+'"[^>]*>'))
  assert.ok(button&&!button[0].includes('disabled'),provider+' must be enabled')
 }
 const signup=await (await call('/login?register=1')).text()
 assert.ok(signup.includes('name="username"')&&signup.includes('type="email"')&&signup.includes('name="repeat"'))
-assert.doesNotMatch(body+signup,/src="\/(facebook|x)\.svg"/i)
-console.log('Login and registration fields verified, Google and GitHub offered')
+assert.doesNotMatch(body+signup,/src="\/x\.svg"/i)
+assert.match(signup,/aria-label="Continue with Facebook"/)
+console.log('Login and registration fields verified, Google, GitHub and Facebook offered')
 const headers={Origin:site,'X-Bidly':'member','Content-Type':'application/json'}
 const post=(action,params={})=>call('/api/auth',{method:'POST',headers,body:JSON.stringify({action,...params})})
-for(const provider of ['facebook','x']){
+for(const provider of ['x','twitter']){
  for(const action of ['oauth','link'])assert.equal((await post(action,{provider})).status,400)
 }
 console.log('Removed providers are rejected by both sign-in and linking')
-assert.equal((await post('link',{provider:'google'})).status,401)
+for(const provider of ['google','github','facebook'])assert.equal((await post('link',{provider})).status,401)
 const guest=await call('/account/connections')
 assert.equal(guest.status,307)
 assert.equal(new URL(guest.headers.get('location'),base).pathname,'/login')
 console.log('Private account page and linking API require a session')
-const hostname={google:'accounts.google.com',github:'github.com'}
+const hostname={google:'accounts.google.com',github:'github.com',facebook:'www.facebook.com'}
 const missing=[]
 for(const [provider,expected] of Object.entries(hostname)){
  const auction=randomUUID()
@@ -51,9 +52,13 @@ for(const [provider,expected] of Object.entries(hostname)){
  const destination=new URL(resp.headers.get('location'))
  assert.equal(destination.hostname,expected)
  assert.equal(destination.searchParams.get('redirect_uri'),project.origin+'/auth/v1/callback')
+ if(provider==='facebook'){
+  assert.match(destination.searchParams.get('client_id')||'',/^\d+$/)
+  assert.ok(destination.searchParams.get('scope')?.split(/[ ,]+/).includes('email'))
+ }
  console.log(provider,resp.status,destination.hostname,'(stopped before consent)')
  // Return our own uncompleted flow as a cancellation. No account credentials or provider session are used.
- if(provider==='google'){
+ if(provider==='google'||provider==='facebook'){
   const state=destination.searchParams.get('state')
   assert.ok(state)
   const stop=new URL('/auth/v1/callback',project)
@@ -69,7 +74,7 @@ for(const [provider,expected] of Object.entries(hostname)){
   assert.equal(loginUrl.pathname,'/login')
   assert.equal(loginUrl.searchParams.get('auction'),auction)
   assert.equal(loginUrl.searchParams.get('failed'),'1')
-  console.log('Supabase returned to Bidly and the auction was preserved on cancellation')
+  console.log(provider,'returned via Supabase to Bidly and the auction was preserved on cancellation')
  }
 }
 

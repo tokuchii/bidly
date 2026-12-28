@@ -113,8 +113,10 @@ test('Manual account connections stay on the selected provider',async()=>{
  const {safeProviderURL,isPlatform}=await import('../app/social.ts')
  assert.equal(isPlatform('twitter'),false)
  assert.equal(isPlatform('x'),false)
- assert.equal(isPlatform('facebook'),false)
- assert.ok(!safeProviderURL('facebook','https://www.facebook.com/dialog/oauth'))
+ assert.equal(isPlatform('facebook'),true)
+ assert.ok(safeProviderURL('facebook','https://www.facebook.com/dialog/oauth'))
+ assert.ok(safeProviderURL('facebook','https://facebook.com/dialog/oauth'))
+ assert.ok(!safeProviderURL('facebook','https://www.facebook.com.example.invalid/dialog/oauth'))
  assert.ok(!safeProviderURL('x','https://x.com/i/oauth2/authorize'))
  for(const url of ['https://github.com.example.invalid/','https://google.com/','http://github.com/','https://ignored@github.com/','https://github.com:3001/','/login',null])assert.equal(safeProviderURL('github',url),false)
 })
@@ -122,7 +124,7 @@ test('Manual account connections stay on the selected provider',async()=>{
 test('Misconfigured social sign-in is caught before the user leaves Bidly',async()=>{
  const {configurationIssue,googleConfiguration}=await import('../app/oauth-check.ts')
  const base='https://project.example.invalid'
- for(const [name,host,id] of [['github','github.com','local-test-client'],['google','accounts.google.com','local.apps.googleusercontent.com']]){
+ for(const [name,host,id] of [['facebook','www.facebook.com','123456789012345'],['github','github.com','local-test-client'],['google','accounts.google.com','local.apps.googleusercontent.com']]){
   const destination=new URL('https://'+host+'/authorize')
   destination.search=new URLSearchParams({client_id:id,redirect_uri:base+'/auth/v1/callback',state:'private'})
   assert.equal(configurationIssue(name,destination.href,base),null)
