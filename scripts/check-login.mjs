@@ -7,21 +7,26 @@ const login=await call('/login')
 assert.equal(login.status,200)
 const body=await login.text()
 assert.ok(body.includes('Username or email')&&body.includes('autoComplete="username"')&&body.includes('autoComplete="current-password"'))
-for(const provider of ['Google','GitHub','Facebook','X']){
+for(const provider of ['Google','GitHub']){
  const button=body.match(new RegExp('<button[^>]*aria-label="Continue with '+provider+'"[^>]*>'))
  assert.ok(button&&!button[0].includes('disabled'),provider+' must be enabled')
 }
 const signup=await (await call('/login?register=1')).text()
 assert.ok(signup.includes('name="username"')&&signup.includes('type="email"')&&signup.includes('name="repeat"'))
-console.log('Login and registration fields verified, four providers enabled')
+assert.doesNotMatch(body+signup,/src="\/(facebook|x)\.svg"/i)
+console.log('Login and registration fields verified, Google and GitHub offered')
 const headers={Origin:site,'X-Bidly':'member','Content-Type':'application/json'}
 const post=(action,params={})=>call('/api/auth',{method:'POST',headers,body:JSON.stringify({action,...params})})
+for(const provider of ['facebook','x']){
+ for(const action of ['oauth','link'])assert.equal((await post(action,{provider})).status,400)
+}
+console.log('Removed providers are rejected by both sign-in and linking')
 assert.equal((await post('link',{provider:'google'})).status,401)
 const guest=await call('/account/connections')
 assert.equal(guest.status,307)
 assert.equal(new URL(guest.headers.get('location'),base).pathname,'/login')
 console.log('Private account page and linking API require a session')
-const hostname={google:'accounts.google.com',github:'github.com',facebook:'www.facebook.com',x:'x.com'}
+const hostname={google:'accounts.google.com',github:'github.com'}
 const missing=[]
 for(const [provider,expected] of Object.entries(hostname)){
  const auction=randomUUID()

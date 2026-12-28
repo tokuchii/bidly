@@ -7,7 +7,7 @@ import {none,isPlatform} from './social'
 import {MarketError} from './market'
 import {authCookies,projectUrl,publishable} from './settings'
 
-export async function authClient(){
+export async function authClient(signal?:AbortSignal){
  const jar=await cookies()
  if(!projectUrl||!publishable)throw Error('Missing Auth settings')
  return createServerClient(projectUrl,publishable,{cookieOptions:authCookies,cookies:{
@@ -16,7 +16,7 @@ export async function authClient(){
      try{for(const {name,value,options} of values)jar.set(name,value,options)}
      catch{/* Read-only server components refresh in the Next proxy. */}
    }
- },global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})}})
+ },global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store',signal:signal??init?.signal})}})
 }
 export async function providers(){
  const off=none
@@ -26,9 +26,7 @@ export async function providers(){
   if(!res.ok)return off
   const {external,disable_signup}=await res.json()
   return {email:external?.email===true,google:external?.google===true,github:external?.github===true,
-   facebook:external?.facebook===true,
-   // Supabase versions that only list 'twitter' omit the separate X OAuth 2.0 switch.
-   x:external?.x===true||(external?.x===undefined&&process.env.BIDLY_X_ENABLED==='true'),signup:disable_signup===false}
+   signup:disable_signup===false}
  }catch{return off}
 }
 export async function rpc(name:string,params:Record<string,unknown>){

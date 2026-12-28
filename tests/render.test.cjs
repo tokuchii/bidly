@@ -26,7 +26,7 @@ for(const initial of Object.keys(languages)){
  test('Rendering '+initial+' preserves option values, member content and bid amounts',()=>{
   const render=(type,props={})=>renderToStaticMarkup(React.createElement(LanguageProvider,{initial},React.createElement(type,props)))
   const t=translator(initial)
-  const home=render(Marketplace,{initialId:'',signIn:'/signin',signOut:'/signout'})
+  const home=render(Marketplace,{initialId:'',signIn:'/signin'})
   for(const label of [t('Going once.'),t('Search auctions'),t('Electronics'),t('Language and currency'),...Object.values(languages)])assert.ok(home.includes(label),label)
   assert.equal(home.match(/class="tile"/g).length,6)
   const sell=render(Sell,{category:'Electronics'})
@@ -66,7 +66,7 @@ test('Multiple photos and original foreign prices survive server rendering',()=>
 
 test('German shows localized prices, gallery controls and language options',()=>{
  const render=(type,props)=>renderToStaticMarkup(React.createElement(LanguageProvider,{initial:'de'},React.createElement(type,props)))
- const home=render(Marketplace,{initialId:'',signIn:'/signin',signOut:'/signout'})
+ const home=render(Marketplace,{initialId:'',signIn:'/signin'})
  assert.ok(home.includes('Sprache und Währung')&&home.includes('Deutsch'))
  assert.ok(!home.includes('Cebuano'))
  const item={...lot,currency:'EUR',photos:['one.jpg','two.jpg'],top:1250}
@@ -132,10 +132,14 @@ test('Login, signup, reset, provider availability and private chat setup render 
   assert.ok(login.includes(t('Forgot password?'))&&login.includes(t('Create an account')))
   assert.ok(login.includes('type="text" id="identifier"')&&login.includes('autoComplete="current-password"')&&login.includes('autoComplete="username"'))
   assert.ok(!login.includes('type="email"')&&login.includes(t('Username or email')))
-  for (const platform of ['Google','GitHub','Facebook','X']){
+  for (const platform of ['Google','GitHub']){
     assert.ok(login.includes(t('Continue with {0}',platform))&&login.includes('src="/'+platform.toLowerCase()+'.svg"'))
   }
-  assert.equal(login.match(/width="19" height="19"/g)?.length,4)
+  assert.equal(login.match(/width="19" height="19"/g)?.length,2)
+  for(const mode of ['signin','register'])assert.doesNotMatch(view(mode),/src="\/(facebook|x)\.svg"/i)
+  for(const mode of ['setup','name','unlock','update']){
+    assert.ok(view(mode).includes('action="/api/auth?logout=1"')&&view(mode).includes(t('Sign out')))
+  }
   for(const mode of ['register','setup','name'])assert.ok(view(mode).includes('name="username"'))
   assert.ok(!view('name').includes('type="password"'))
   assert.ok(view('register').includes('type="email"')&&view('forgot').includes('type="email"'))
@@ -155,7 +159,9 @@ test('Connected accounts shows only verified identities as connected in every la
   const page=renderToStaticMarkup(React.createElement(LanguageProvider,{initial:language},React.createElement(Connections,{username:'alice_01',email:'me@example.invalid',linked:['google'],options,failed:false})))
   assert.ok(page.includes(t('Connected accounts'))&&page.includes('@alice_01'))
   assert.ok(page.includes(t('Connected'))&&!page.includes(t('Connect {0}','Google')))
-  for(const name of ['GitHub','Facebook','X'])assert.ok(page.includes(t('Connect {0}',name)))
+  for(const name of ['GitHub'])assert.ok(page.includes(t('Connect {0}',name)))
   assert.ok(page.includes('href="/login?reset=1"'))
+  assert.doesNotMatch(page,/src="\/(facebook|x)\.svg"/i)
+  assert.ok(page.includes('action="/api/auth?logout=1"')&&page.includes(t('Sign out')))
  }
 })

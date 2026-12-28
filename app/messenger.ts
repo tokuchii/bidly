@@ -27,5 +27,7 @@ export function unseal(box:string,lot:string,sender:number,recipient:number,pub:
 }
 export const sessionKey=(me:number)=>'bidly.chat.'+me
 export function forgetChat(){
- for(const key of Object.keys(sessionStorage))if(key.startsWith('bidly.chat.'))sessionStorage.removeItem(key)
+ try{
+  for(const key of Object.keys(sessionStorage))if(key.startsWith('bidly.chat.'))sessionStorage.removeItem(key)
+ }catch{/* Storage restrictions must not interrupt sign-out. */}
 }

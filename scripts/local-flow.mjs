@@ -1,5 +1,6 @@
 // Run against the production build with an isolated HTTP double for Supabase.
 // The separate SQL suite runs the real migrations and access rules on PostgreSQL.
+import {postForm,formHeaders} from './native-form.mjs'
 import {createServer} from 'node:http'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
@@ -10,17 +11,17 @@ import {credentials} from '../app/messenger.ts'
 const site='http://127.0.0.1:3431',service='http://127.0.0.1:54381'
 const username='alice_01',email='member@example.invalid',password=randomUUID(),auction=randomUUID()
 const user={id:randomUUID(),email,email_confirmed_at:new Date().toISOString(),role:'authenticated',aud:'authenticated',user_metadata:{},identities:[{provider:'google'}],app_metadata:{provider:'email'}}
-let badSetup=false,profile=null,lookup,link,signup,callback,reset,updated
+let logoutStatus=200,logouts=0,manual=false,badSetup=false,profile=null,lookup,link,signup,callback,reset,updated
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,service)
  const parts=[]
  for await(const chunk of req)parts.push(chunk)
  const input=parts.length?JSON.parse(Buffer.concat(parts)):null
  const respond=(data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data))}
- if(url.pathname==='/auth/v1/settings')return respond({external:{email:true,google:true,github:true,facebook:true,twitter:false},disable_signup:false})
+ if(url.pathname==='/auth/v1/settings')return respond({external:{email:true,google:true,github:true,facebook:true,twitter:true,x:true},disable_signup:false})
  if(url.pathname==='/auth/v1/authorize'){
   const provider=url.searchParams.get('provider')
-  const hosts={google:'accounts.google.com',facebook:'www.facebook.com',github:'github.com',x:'x.com'}
+  const hosts={google:'accounts.google.com',github:'github.com'}
   const client_id=badSetup?'wrong':provider==='google'?'test.apps.googleusercontent.com':'123456789101112'
   const dest=new URL('https://'+hosts[provider]+'/authorize')
   dest.search=new URLSearchParams({client_id,redirect_uri:service+'/auth/v1/callback'})
@@ -33,11 +34,16 @@ const server=createServer(async(req,res)=>{
   else if(input.email!==email||input.password!==password)return respond({code:400,error_code:'invalid_credentials',msg:'Invalid credentials'},400)
   return respond({access_token:'local-test-access',refresh_token:'local-test-refresh',expires_in:3600,token_type:'bearer',user})
  }
- if(url.pathname==='/auth/v1/logout')return respond({})
+ if(url.pathname==='/auth/v1/logout'){
+  assert.equal(req.headers.authorization,'Bearer local-test-access')
+  assert.equal(url.searchParams.get('scope'),'local')
+  logouts++
+  return logoutStatus===200?respond({}):respond({code:logoutStatus,msg:'Mock Auth unavailable'},logoutStatus)
+ }
  if(url.pathname==='/auth/v1/user/identities/authorize'){
   if(req.headers.authorization!=='Bearer local-test-access')return respond({message:'No session'},401)
   link=url.searchParams
-  if(link.get('provider')==='facebook')return respond({code:400,error_code:'manual_linking_disabled',msg:'Manual linking is disabled'},400)
+  if(!manual)return respond({code:400,error_code:'manual_linking_disabled',msg:'Manual linking is disabled'},400)
   return respond({url:'https://github.com/login/oauth/authorize?client_id=local-test-client&redirect_uri='+service+'/auth/v1/callback'})
  }
  if(url.pathname==='/auth/v1/user'){
@@ -62,10 +68,12 @@ const server=createServer(async(req,res)=>{
 })
 server.listen(54381,'127.0.0.1')
 await once(server,'listening')
-const proc=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p','3431'],{stdio:'inherit',env:{...process.env,SITE_URL:site,SUPABASE_URL:service,BIDLY_GATE_KEY:randomBytes(40).toString('hex'),BIDLY_X_ENABLED:'true',SUPABASE_PUBLISHABLE_KEY:'local-testing-only'}})
+const proc=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p','3431'],{stdio:'inherit',env:{...process.env,SITE_URL:site,SUPABASE_URL:service,BIDLY_GATE_KEY:randomBytes(40).toString('hex'),SUPABASE_PUBLISHABLE_KEY:'local-testing-only'}})
 const jar=new Map()
-async function send(path,body=null,expected=200){
- const res=await fetch(site+path,{method:body?'POST':'GET',headers:{Origin:site,'Content-Type':'application/json','X-Bidly':'member',Cookie:[...jar].map(([key,value])=>key+'='+value).join('; ')},body:body?JSON.stringify(body):undefined,redirect:'manual'})
+async function send(path,body=null,expected=200,custom={}){
+ const Cookie=[...jar].map(([key,value])=>key+'='+value).join('; ')
+ const res=body instanceof URLSearchParams?await postForm(new URL(path,site),{...custom,Cookie}):
+  await fetch(site+path,{method:body?'POST':'GET',headers:{Origin:site,'Content-Type':'application/json','X-Bidly':'member',...custom,Cookie},body:body?JSON.stringify(body):undefined,redirect:'manual'})
  const raw=await res.text()
  assert.equal(res.status,expected,path+' returned '+res.status+' '+raw.slice(0,100))
  for(const line of res.headers.getSetCookie()){
@@ -84,7 +92,7 @@ try{
  await post('oauth',{provider:'unknown'},400)
  await post('link',{provider:'github'},401)
  assert.equal((await send('/account/connections',null,307)).pathname,'/login')
- for(const provider of ['google','github','facebook','x']){
+ for(const provider of ['google','github']){
   const auth=new URL((await post('oauth',{provider})).url)
   assert.equal(auth.origin,service)
   assert.equal(auth.searchParams.get('provider'),provider)
@@ -93,7 +101,7 @@ try{
   jar.clear()
  }
  badSetup=true
- for(const provider of ['google','github','facebook','x'])assert.equal((await post('oauth',{provider},409)).state,'configuration')
+ for(const provider of ['google','github'])assert.equal((await post('oauth',{provider},409)).state,'configuration')
  badSetup=false
  await post('register',{username:'bad@name',email,password},400)
  assert.equal((await post('register',{username,email,password})).state,'check')
@@ -115,7 +123,11 @@ try{
  assert.equal((await send(dst.pathname+dst.search,null,307)).searchParams.get('auction'),auction)
  assert.match(await send('/account/connections'),/Connected accounts/)
  assert.equal((await post('link',{provider:'google'},409)).state,'linked')
- assert.equal((await post('link',{provider:'facebook'},409)).state,'manual')
+ for(const provider of ['facebook','x']){
+  for(const action of ['oauth','link'])assert.equal((await post(action,{provider},400)).state,'invalid')
+ }
+ assert.equal((await post('link',{provider:'github'},409)).state,'manual')
+ manual=true
  const provider=new URL((await post('link',{provider:'github'})).url)
  assert.equal(provider.hostname,'github.com')
  assert.equal(link.get('redirect_to'),site+'/auth/callback')
@@ -125,20 +137,50 @@ try{
  assert.equal(linked.pathname,'/account/connections')
  assert.equal(linked.searchParams.get('linked'),'github')
  assert.doesNotMatch(await send(linked.pathname+linked.search),/Connect GitHub/)
- await send('/api/auth?logout=1',{},303)
+ const form=formHeaders
+ const path='/api/auth?logout=1'
+ await send(path,new URLSearchParams(),403,{...form,'Sec-Fetch-Site':'cross-site'})
+ await send('/api/auth',new URLSearchParams(),403,form)
+ assert.equal((await send('/api/market')).me,1)
+ assert.equal(logouts,0)
+ const cookie=[...jar.keys()].find(name=>name.endsWith('-auth-token'))
+ assert.ok(cookie)
+ jar.set('bidly-flow','login.'+auction)
+ jar.set(cookie+'-code-verifier','test-verifier')
+ jar.set('language','fil')
+ const landing=await send(path,new URLSearchParams(),303,form)
+ assert.equal(landing.href,site+'/login')
+ assert.equal(logouts,1)
+ assert.deepEqual([...jar.keys()],['language'])
+ assert.match(await send('/login'),/Sign in to Bidly/)
+ assert.match(await send('/'),/Sign in to Bidly/)
  await send('/api/market',null,401)
  assert.equal((await post('signin',{email,password:'wrong'},401)).state,'credentials')
  for (const identifier of ['absent',username])assert.equal((await post('signin',{identifier,password:'wrong'},401)).state,'credentials')
  assert.equal((await post('signin',{identifier:' ALICE_01 ',password})).state,'ok')
  assert.equal((await send('/api/market')).name,username)
- await send('/api/auth?logout=1',{},303)
+ const token=jar.get(cookie)
+ jar.delete(cookie)
+ jar.set(cookie+'.0',token.slice(0,80))
+ jar.set(cookie+'.1',token.slice(80))
+ assert.equal((await send('/api/market')).me,1)
+ assert.equal((await send(path,{},200,{'X-Bidly':'logout'})).state,'signed-out')
+ assert.equal(logouts,2)
+ assert.deepEqual([...jar.keys()],['language'])
+ await send('/api/market',null,401)
  assert.equal((await post('signin',{identifier:email,password})).state,'ok')
  profile.username=null
  assert.match(await send('/login'),/Choose a username/)
  assert.equal((await post('name',{username})).state,'ok')
  assert.equal(profile.pub,pair.pub)
  assert.equal((await send('/api/market')).me,1)
- await send('/api/auth?logout=1',{},303)
+ logoutStatus=400
+ assert.equal((await send(path,{},200,{'X-Bidly':'logout'})).state,'signed-out')
+ assert.equal(logouts,3)
+ assert.deepEqual([...jar.keys()],['language'])
+ await send('/api/market',null,401)
+ logoutStatus=200
+ assert.equal((await send(path,{},200,{'X-Bidly':'logout'})).state,'signed-out')
  assert.equal((await post('forgot',{email})).state,'check')
  assert.equal(reset.input.email,email)
  const update=await send('/auth/callback?code=local-recovery',null,303)
@@ -149,7 +191,8 @@ try{
  const invalid=await send('/auth/callback?next=https://example.invalid',null,303)
  assert.equal(invalid.origin,site)
  assert.equal(invalid.searchParams.get('failed'),'1')
- await post('link',{provider:'x'},503) // The test double returns GitHub for this request.
+ user.identities=[{provider:'github'}]
+ await post('link',{provider:'google'},503) // The test double returns GitHub for this request.
  user.identities=[{provider:'google'}]
  await post('link',{provider:'github'})
  user.id=randomUUID()

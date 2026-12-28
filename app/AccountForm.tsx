@@ -1,6 +1,7 @@
 'use client'
-import {useState,type FormEvent} from 'react'
+import {useEffect,useState,type FormEvent} from 'react'
 import {ArrowLeft,ArrowRight,Eye,EyeOff,LockKeyhole,Mail,MailCheck,ShieldCheck,UserRound} from 'lucide-react'
+import SignOut,{useSignedInTab} from './SignOut'
 import {social,none,type Providers,type Platform,isPlatform} from './social'
 import {useLanguage} from './language'
 import {credentials,sessionKey,forgetChat} from './messenger'
@@ -33,6 +34,8 @@ function Password({label,name,auto,min}:{label:string;name:string;auto:string;mi
 
 export function AccountForm({data,auction,options=none,mode='signin',failed,uid,suggestion=''}:AccountProps){
  const {t,language}=useLanguage()
+ useSignedInTab(!!uid)
+ useEffect(()=>{if(!uid)forgetChat()},[uid])
  const [state,view]=useState<Mode>(mode)
  const [busy,working]=useState('')
  const [error,fail]=useState(failed?messages.expired:'')
@@ -144,7 +147,7 @@ export function AccountForm({data,auction,options=none,mode='signin',failed,uid,
       {regular&&(options.signup||state==='register')&&<div className="auth-switch">{t(state==='signin'?'New to Bidly?':'Already have an account?')} <button type="button" disabled={!!busy} className="auth-link" onClick={()=>go(state==='signin'?'register':'signin')}>{t(state==='signin'?'Create an account':'Sign in')}</button></div>}
       {state==='forgot'&&<button type="button" disabled={!!busy} className="auth-link auth-return" onClick={()=>go('signin')}><ArrowLeft size={15}/>{t('Back to sign in')}</button>}
       {state==='unlock'&&<a href={target} className="auth-link auth-return">{t('Back')}</a>}
-      {(chat||state==='update'||state==='name')&&<form action="/api/auth?logout=1" method="post" onSubmit={()=>forgetChat()}><button type="submit" className="auth-link auth-return">{t('Sign out')}</button></form>}
+      {(chat||state==='update'||state==='name')&&<SignOut disabled={!!busy}/>}
      </>}
      {data&&<a className="auth-return auth-link" href={passPath(data.code)}><ArrowLeft size={15}/>{t('Back to auction pass')}</a>}
    </div>

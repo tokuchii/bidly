@@ -1,12 +1,12 @@
 'use client'
 import ChatBubble,{type Thread} from './ChatBubble'
 import type {Relay} from './typing'
-import {forgetChat} from './messenger'
+import SignOut,{useSignedInTab} from './SignOut'
 import {QuickPhotos} from './Photos'
 import {useLanguage,LanguagePicker} from './language'
 import type {Translate} from './translations'
 import {useCallback,useEffect,useRef,useState} from 'react'
-import {Search,Plus,Bell,Heart,Gavel,X,SlidersHorizontal,Radio,LayoutGrid,Store,UserRound,LogOut,CircleHelp,Clock3,Volume2,VolumeX,Tag,ChevronRight,Compass,Info,RefreshCw,Wallet,Link2} from 'lucide-react'
+import {Search,Plus,Bell,Heart,Gavel,X,SlidersHorizontal,Radio,LayoutGrid,Store,UserRound,CircleHelp,Clock3,Volume2,VolumeX,Tag,ChevronRight,Compass,Info,RefreshCw,Wallet,Link2} from 'lucide-react'
 import {categories,conditions,live,filterPrice,type Feed,type Lot} from './models'
 import {Logo,Modal,Select,Spinner,status,photo,type Action} from './ui'
 import Sell from './Sell'
@@ -39,7 +39,8 @@ function events(lots:Lot[],me:number,now:number,t:Translate,money:(n:number,code
  }
  return list.sort((a,b)=>b.time-a.time)
 }
-export default function Marketplace({initialId,signIn,signOut,relay}:{relay?:Relay;initialId:string;signIn:string;signOut:string}){
+export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initialId:string;signIn:string}){
+ useSignedInTab()
  const {t,member,when,remaining,currency,money,estimate,exchange,scale,range}=useLanguage()
  const sounds=useSounds()
  const [feed,update]=useState<Feed|null>(null)
@@ -279,7 +280,7 @@ export default function Marketplace({initialId,signIn,signOut,relay}:{relay?:Rel
      {pages.slice(1).map((p,i)=>{const Icon=ICONS[i+1];return <button key={p} onClick={()=>go(p)}><Icon/>{t(p)}<ChevronRight/></button>})}
      <button onClick={()=>open('guide')}><CircleHelp/>{t('How it works')}<ChevronRight/></button>
      <a href="https://bidly-market-ph.ed-spencer-8182.chatgpt.site/" target="_blank" rel="noopener noreferrer"><Gavel/>{t('Previous auctions')}</a>
-     <form method="post" action={signOut} onSubmit={()=>forgetChat()}><button className="row" type="submit"><LogOut/>{t('Sign out')}</button></form>
+     <SignOut row/>
     </div>}
     {panel==='activity'&&<div className="pad">{activity.length?activity.map((a,i)=><button className="row" key={i} onClick={()=>detail(a.lot.id)}><img src={photo(a.lot.photos[0])} alt=""/><span><b>{a.text}</b><span>{a.lot.title}</span><small>{when(a.time)}</small></span><ChevronRight/></button>):<div className="empty"><Bell/><h3>{t('No activity yet')}</h3><p>{t('Bid updates, auction results and new messages will appear here.')}</p></div>}</div>}
     {panel==='categories'&&<div className="pad">{categories.map((c,i)=><button className="row" key={c} onClick={()=>category(c)}>{i<6?<img src={'/category-'+i+'.webp'} alt=""/>:<Tag/>}<b>{t(c)}</b><ChevronRight/></button>)}</div>}

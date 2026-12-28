@@ -1,6 +1,7 @@
 import {cookies} from 'next/headers'
 import {NextResponse} from 'next/server'
 import {normalizeHandle,openLogin,protectLogin,ticket} from '../../handles'
+import {sameOriginLogoutForm,sessionCookie} from '../../logout'
 import {isPlatform,safeProviderURL} from '../../social'
 import {configurationIssue,googleConfiguration} from '../../oauth-check'
 import {authClient,identity,providers,rpc} from '../../cloud'
@@ -12,15 +13,27 @@ const reply=(status:number,state:string,extra:Record<string,unknown>={})=>Respon
 export async function POST(req:Request){
  try{
   const origin=siteOrigin()
-  if(req.headers.get('origin')!==origin||req.headers.get('sec-fetch-site')==='cross-site')return reply(403,'forbidden')
+  const logout=new URL(req.url).searchParams.get('logout')==='1'
+  const validOrigin=req.headers.get('origin')===origin||(logout&&sameOriginLogoutForm(req.headers))
+  if(!validOrigin||req.headers.get('sec-fetch-site')==='cross-site')return reply(403,'forbidden')
   const jar=await cookies()
-  const client=await authClient()
-  if(new URL(req.url).searchParams.has('logout')){
-    const {error}=await client.auth.signOut({scope:'local'})
-    if(error&&error.status!==401)return reply(503,'retry')
-    jar.delete('bidly-flow')
+  if(logout){
+    const original=jar.getAll()
+    // End this browser's session even when the refresh token is stale or
+    // Supabase cannot confirm revocation. Include any chunk created by a refresh.
+    try{
+      const client=await authClient(AbortSignal.timeout(6500))
+      const {error}=await client.auth.signOut({scope:'local'})
+      if(error)console.warn('Bidly logout revocation was not confirmed')
+    }catch{console.warn('Bidly logout revocation was unavailable')}
+    const names=new Set([...original,...jar.getAll()].map(c=>c.name))
+    for(const name of names){
+      if(sessionCookie(name,projectUrl))jar.set(name,'',{...authCookies,maxAge:0,expires:new Date(0)})
+    }
+    if(req.headers.get('x-bidly')==='logout')return reply(200,'signed-out')
     return NextResponse.redirect(origin+'/login',{status:303,headers})
   }
+  const client=await authClient()
   if(req.headers.get('x-bidly')!=='member'||!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length'))>4096)return reply(400,'invalid')
   const {action,email,password,provider,auction,pub,username,identifier}=await req.json()
   const name=normalizeHandle(username)

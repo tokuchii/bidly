@@ -7,9 +7,8 @@ export function configurationIssue(provider:Platform,target:string,project:strin
  const id=query.get('client_id')?.trim()||''
  if(query.get('redirect_uri')!==new URL('/auth/v1/callback',project).href)return 'configuration'
  if(!id||/\s/.test(id))return 'configuration'
- if(provider==='facebook'&&!/^\d+$/.test(id))return 'configuration'
  if(provider==='google'&&!id.endsWith('.apps.googleusercontent.com'))return 'configuration'
- if((provider==='github'||provider==='x')&&id.length<8)return 'configuration'
+ if(provider==='github'&&id.length<8)return 'configuration'
  return null
 }
 

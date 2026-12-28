@@ -2,6 +2,7 @@
 import {useState} from 'react'
 import {ArrowLeft,CheckCircle2,KeyRound,ChevronRight} from 'lucide-react'
 import {useLanguage} from './language'
+import SignOut,{useSignedInTab} from './SignOut'
 import {Stage} from './AuctionPass'
 import {Spinner} from './ui'
 import {safeProviderURL,social,type Providers,type Platform} from './social'
@@ -9,6 +10,7 @@ import {safeProviderURL,social,type Providers,type Platform} from './social'
 type Details={username:string;email:string;linked:Platform[];options:Providers;failed:boolean}
 const failure='Couldn’t connect this account. Please try again.'
 export default function Connections({username,email,linked,options,failed}:Details){
+ useSignedInTab()
  const {t}=useLanguage()
  const [error,fail]=useState(failed?failure:'')
  const [busy,working]=useState<Platform|null>(null)
@@ -40,6 +42,7 @@ export default function Connections({username,email,linked,options,failed}:Detai
    </li>)}</ul>
    {error&&<p className="auth-error" role="alert">{t(error)}</p>}
    {options.email&&<a href="/login?reset=1" className="auth-link conn-password"><KeyRound size={18}/>{t('Set or change password')}<ChevronRight size={17}/></a>}
+   <SignOut disabled={!!busy}/>
   </div>
  </section></Stage>
 }

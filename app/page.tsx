@@ -12,5 +12,5 @@ export default async function Home({searchParams}:{searchParams:Promise<{auction
  if(!account)return <LoginScreen auction={initialId} options={await providers()}/>
  if(!account.profile?.username)redirect('/login'+(initialId?'?auction='+initialId:''))
  const relay=publishable.startsWith('sb_publishable_')?{url:projectUrl,key:publishable}:undefined
- return <Marketplace relay={relay} initialId={initialId} signIn="/login" signOut="/api/auth?logout=1"/>
+ return <Marketplace relay={relay} initialId={initialId} signIn="/login"/>
 }

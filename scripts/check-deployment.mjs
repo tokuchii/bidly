@@ -1,3 +1,4 @@
+import {postForm,formHeaders} from './native-form.mjs'
 import assert from 'node:assert/strict'
 const base=new URL(process.argv[2]||process.env.SITE_URL)
 async function check(path,status,options={}){
@@ -21,3 +22,13 @@ if(!process.argv.includes('--offline')){
  assert.equal((await (await check('/api/health',200)).json()).ok,true)
  await check('/api/pass?code=00000000-0000-0000-0000-000000000000',404)
 }
+// Anonymous requests only. Verify both ways of signing out without ending any member's session.
+const exitPath='/api/auth?logout=1'
+const nativeExit=await postForm(new URL(exitPath,base))
+assert.equal(nativeExit.status,303)
+assert.equal(new URL(nativeExit.headers.get('location'),base).pathname,'/login')
+const exit=await check(exitPath,200,{method:'POST',headers:{Origin:base.origin,'X-Bidly':'logout','Content-Type':'application/json'},body:'{}'})
+assert.equal((await exit.json()).state,'signed-out')
+assert.equal((await postForm(new URL(exitPath,base),{...formHeaders,'Sec-Fetch-Site':'cross-site'})).status,403)
+assert.equal((await postForm(new URL('/api/auth',base))).status,403)
+console.log('Browser form and JSON sign-out accepted. Cross-site and unrelated form requests rejected.')
