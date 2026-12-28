@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+ <defs>
+  <linearGradient id="edge" x1="0" y1="0" x2=".8" y2="1">
+   <stop stop-color="#aaeaff"/><stop offset=".27" stop-color="#a090ff"/><stop offset=".56" stop-color="#7242fc"/><stop offset=".82" stop-color="#4420c4"/><stop offset="1" stop-color="#87cfff"/>
+  </linearGradient>
+  <linearGradient id="facet" x1="0" y1="0" x2="1" y2=".7">
+   <stop stop-color="#fff" stop-opacity=".97"/><stop offset=".6" stop-color="#e8eaff" stop-opacity=".38"/><stop offset="1" stop-color="#e692ff" stop-opacity=".86"/>
+  </linearGradient>
+  <path id="arrow" d="M3.3 4.4Q2.95 2.3 4.86 3.33L25 14.4Q27 15.6 24.7 16.24L16.95 18.25Q15.37 18.65 14.47 20.02L10 26.42Q8.74 28.17 8.32 25.88Z"/>
+ </defs>
+ <use href="#arrow" transform="translate(.28 1.1)" fill="#332074" stroke="#271077" stroke-width="3.8" stroke-opacity=".36"/>
+ <use href="#arrow" fill="url(#edge)" stroke="white" stroke-linejoin="round" stroke-width="1.8"/>
+ <path d="M5.5 5.17 23.3 15.1 15 16.71Z" fill="url(#facet)"/>
+ <path d="M5.35 5.7 14.5 17.7 9.46 24.91Z" fill="#b39eff" fill-opacity=".53"/>
+ <path d="M5.7 7.45 9.44 23.28" stroke="#eafcff" stroke-opacity=".86" stroke-linecap="round"/>
+</svg>

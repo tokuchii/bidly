@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+ <defs>
+  <linearGradient id="glass" x1=".2" y1="0" x2=".65" y2="1">
+   <stop stop-color="#b5eaff"/><stop offset=".24" stop-color="#a38bff"/><stop offset=".56" stop-color="#8054ff"/><stop offset=".85" stop-color="#5423cf"/><stop offset="1" stop-color="#ac84ff"/>
+  </linearGradient>
+  <path id="hand" d="M10.45 15.83V5.74a2.51 2.51 0 0 1 5.02 0v5.42c1.25-1.83 4.49-1.5 4.7 1.23 1.35-1.5 4.1-.81 4.42 1.52 1.68-1.06 4.09.07 4.09 2.42v3.57c0 2.89-1.75 8.69-5.22 8.69H14.3c-2.9 0-4.71-2.01-6.47-4.19l-4.38-5.59c-2.43-3.18.77-6.18 3.44-4.31l3.56 2.51Z"/>
+ </defs>
+ <use href="#hand" transform="translate(.18 .68)" fill="#342278" stroke="#240962" stroke-opacity=".39" stroke-width="3.35"/>
+ <use href="#hand" fill="url(#glass)" stroke="#fff" stroke-linejoin="round" stroke-width="1.6"/>
+ <path d="M11.84 15.72V5.8c0-1.8 2.32-1.75 2.32 0v5.46M16.94 15.09v-2.3m4.52 3.52v-2.27m4.27 3.38v-1.15" fill="none" stroke="#edffff" stroke-opacity=".76" stroke-linecap="round" stroke-width="1.18"/>
+ <path d="M4.3 16.44Q5 15.1 7.16 16.6L11 19.55Q16 15.56 26.81 18.62Q17.08 20.5 13 26Z" fill="#fae5ff" fill-opacity=".29"/>
+</svg>

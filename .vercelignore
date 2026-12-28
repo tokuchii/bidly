@@ -1,0 +1,14 @@
+.git
+node_modules
+.next
+.vercel
+.env*
+*.log
+*.tsbuildinfo
+work
+private
+backups
+*.zip
+tests
+supabase
+scripts
