@@ -49,7 +49,12 @@ export async function POST(request:Request){
   if(!validCode(body.id)||!['bid','watch','cancel','handover','message','read','mute'].includes(String(body.action))||typeof body.action!=='string')throw new MarketError('Invalid request.')
   if(body.action==='bid')price(body.amount)
   if((['message','read','mute'].includes(body.action)&&!Number.isSafeInteger(body.peer))||(body.action==='read'&&!Number.isSafeInteger(body.through)))throw new MarketError('Invalid request.')
-  if(body.action==='message'&&(typeof body.body!=='string'||body.body.length>6400||!/^v1\.[A-Za-z0-9+/]{32}\.[A-Za-z0-9+/]{60,}={0,2}$/.test(body.body)))throw new MarketError('Invalid request.')
+  if(body.action==='message'){
+   const value=body.body
+   if(typeof value!=='string'||value.length>12288)throw new MarketError('Invalid request.')
+   const legacy=value.length<=6400&&/^v1\.[A-Za-z0-9+/]{32}\.[A-Za-z0-9+/]{60,}={0,2}$/.test(value)
+   if(!legacy&&!/^v2\.[A-Za-z0-9+/]{43}=\.[A-Za-z0-9+/]{32}\.[A-Za-z0-9+/]{100,}={0,2}(\.[A-Za-z0-9+/]{139}=){2,16}$/.test(value))throw new MarketError('Invalid request.')
+  }
   return response(await rpc('bidly_write',{p_lot:body.id,p_payload:body}))
  }catch(err){return failed(err)}
 }

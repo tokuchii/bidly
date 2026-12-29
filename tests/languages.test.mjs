@@ -32,7 +32,7 @@ test('Translations cover the text authored in each component and server errors',
    const tree=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true)
    function visit(node){
      if(ts.isJsxText(node)&&/[a-zA-Z]/.test(node.text)&&!['Bidly','Frankfurter ↗'].includes(node.text.trim()))missing.add(node.text.trim())
-     if(ts.isStringLiteral(node)&&/^[A-Z]/.test(node.text)&&!['POST','GET','Content-Type','X-Bidly','Google','GitHub','InvalidStateError','PHP · ','PHP','USD','EUR','GBP','Escape','Tab','ArrowLeft','ArrowRight','EN','AbortError','AM','PM','PHT','DB','BUCKET','Asia/Manila','Bidly — ','Bidly — Live Auctions','Cache-Control','Auction operation failed','Unexpected error','Bidly','Title','Auction ID'].includes(node.text)){
+     if(ts.isStringLiteral(node)&&/^[A-Z]/.test(node.text)&&!['POST','GET','Content-Type','X-Bidly','Google','GitHub','InvalidStateError','PHP · ','PHP','USD','EUR','GBP','Escape','Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','EN','AbortError','AM','PM','PHT','DB','BUCKET','Asia/Manila','Bidly — ','Bidly — Live Auctions','Cache-Control','Auction operation failed','Unexpected error','Bidly','Title','Auction ID'].includes(node.text)){
        const k=node.text
        if(!/^(?:M[0-9]|CAST[(]|DELETE FROM )/.test(k)&&!/^(?:Ene|Peb|Mar|Abr|May|Hun|Hul|Ago|Sep|Okt|Nob|Dis)$/.test(k)&&!k.includes('SELECT ')&&!k.startsWith('INSERT ')&&!k.startsWith('UPDATE '))check(k)
      }

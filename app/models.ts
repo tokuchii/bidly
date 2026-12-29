@@ -12,7 +12,7 @@ export type Lot = {
 }
 export type Bid = {bidder:number; amount:number; placed:number}
 export type Message = {id:number; sender:number; recipient:number;seen:number|null;body:string; sent:number}
-export type Detail = {lot:Lot; bids:Bid[]; messages:Message[];contacts:{id:number;pub:string;blocked:boolean}[]}
+export type Detail = {legacy?:boolean;devices?:Record<number,string[]>;lot:Lot; bids:Bid[]; messages:Message[];contacts:{id:number;pub:string;blocked:boolean}[]}
 export type Feed = {lots:Lot[]; me:number; name:string; signedIn:boolean; now:number; detail:Detail|null;inbox:{lot:string;peer:number;sent:number;unread:number}[]}
 export const nextBid = (l:Lot) => l.top===null ? l.opening : l.top+l.step
 export const member = (n:number) => 'Member #'+String(n).padStart(4,'0')

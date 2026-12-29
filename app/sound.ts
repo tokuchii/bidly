@@ -3,12 +3,12 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import {blimpPlayer,clickRipple,isUserClick} from './feedback'
 
 const preference='bidly.ui-sounds'
-export function useSounds(){
+export function useSounds(withChat=false){
  const [on,display]=useState(true)
  const enabled=useRef(true)
  const player=useRef<ReturnType<typeof blimpPlayer>|null>(null)
  useEffect(()=>{
-   const audio=blimpPlayer()
+   const audio=blimpPlayer(withChat)
    player.current=audio
    const sync=()=>{
      try{enabled.current=localStorage.getItem(preference)!=='off'}catch{}
@@ -18,7 +18,7 @@ export function useSounds(){
    function activate(event:MouseEvent){
      const target=event.target
      if(!(target instanceof Element)||!isUserClick(event,target))return
-     if(!target.closest('[data-sound-toggle]'))void audio.play()
+     if(!target.closest('[data-sound-toggle],[data-chat-send]'))void audio.play()
      clickRipple(event,target)
    }
    sync()
@@ -34,7 +34,8 @@ export function useSounds(){
     player.current=null
     audio.dispose()
    }
- },[])
+ },[withChat])
+ const chatCue=useCallback((kind:'sent'|'received')=>{void player.current?.play(kind)},[])
  const toggle=useCallback(()=>{
    const value=!enabled.current
    enabled.current=value
@@ -44,5 +45,5 @@ export function useSounds(){
    if(value)void player.current?.play()
    return value
  },[])
- return {on,toggle}
+ return {on,toggle,chatCue}
 }

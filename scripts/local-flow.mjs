@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {randomUUID,randomBytes} from 'node:crypto'
-import {credentials} from '../app/messenger.ts'
+import {newPair} from '../app/messenger.ts'
 
 const site='http://127.0.0.1:3431',service='http://127.0.0.1:54381'
 const username='alice_01',email='member@example.invalid',password=randomUUID(),auction=randomUUID()
@@ -54,6 +54,11 @@ const server=createServer(async(req,res)=>{
  }
  if(url.pathname==='/rest/v1/rpc/bidly_pass')return respond(null)
  if(url.pathname==='/rest/v1/rpc/bidly_sealed_login')return respond(lookup&&input.p_ticket===lookup.ticket?lookup.sealed:null)
+ if(url.pathname==='/rest/v1/rpc/bidly_device'){
+  assert.equal(req.headers.authorization,'Bearer local-test-access')
+  assert.deepEqual(input,{p_pub:profile.pub})
+  return respond({me:profile.id})
+ }
  if(['/rest/v1/rpc/bidly_me','/rest/v1/rpc/bidly_join'].includes(url.pathname)){
   if(req.headers.authorization!=='Bearer local-test-access')return respond({code:'42501'},401)
   if(input.p_handle==='reserved')return respond({error:'Username taken.',status:409})
@@ -89,6 +94,14 @@ const post=(action,params={},status=200)=>send('/api/auth',{action,auction,...pa
 try{
  await new Promise(ok=>setTimeout(ok,1100))
  assert.equal((await send('/api/health')).ok,true)
+ for(const [path,title] of [['/privacy','Privacy policy'],['/data-deletion','Data deletion instructions']]){
+  const page=await send(path)
+  assert.ok(page.includes('<h1>'+title+'</h1>')&&page.includes('mailto:')&&page.includes('Facebook'))
+ }
+ const signedOut=await send('/login')
+ for(const path of ['/privacy','/data-deletion'])assert.ok(signedOut.includes('href="'+path+'"'))
+ const manila=await send('/places/m.json')
+ assert.ok(manila.includes('Manila, Metro Manila, Philippines'))
  await send('/api/market',null,401)
  await post('oauth',{provider:'unknown'},400)
  await post('link',{provider:'github'},401)
@@ -114,12 +127,15 @@ try{
  assert.equal(dst.searchParams.get('auction'),auction)
  assert.equal(dst.origin,site)
  assert.ok(callback.code_verifier)
- assert.match(await send(dst.pathname+dst.search),/Protect your chat/)
- const pair=await credentials(user.id,randomUUID())
+ assert.match(await send(dst.pathname+dst.search),/Choose a username/)
+ const pair=newPair()
  assert.equal((await post('join',{pub:pair.pub,username:'reserved'},409)).state,'taken')
  assert.equal((await post('join',{pub:pair.pub,username})).me,1)
  assert.ok(!lookup.sealed.includes(email))
- assert.equal((await post('chat',{pub:pair.pub})).me,1)
+ await post('device',{owner:randomUUID(),pub:pair.pub},401)
+ await post('device',{owner:user.id,pub:'bad'},400)
+ assert.equal((await post('device',{owner:user.id,pub:pair.pub})).me,1)
+ assert.equal((await send('/login?unlock=1&auction='+auction,null,307)).searchParams.get('auction'),auction)
  assert.equal((await send('/api/market')).name,username)
  assert.equal((await send(dst.pathname+dst.search,null,307)).searchParams.get('auction'),auction)
  assert.match(await send('/account/connections'),/Connected accounts/)

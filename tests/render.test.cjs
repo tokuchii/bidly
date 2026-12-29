@@ -48,7 +48,7 @@ for(const initial of Object.keys(languages)){
   const list=render(ChatBubble,{...props,opened:true})
   assert.ok(list.includes('bubble-row')&&list.includes('New')&&list.includes(t('Minimize chat')))
   const conversation=render(ChatBubble,{...props,opened:true,thread:{lot:lot.id,peer:3},data})
-  assert.ok(conversation.includes(t('Unlock chat'))&&conversation.includes(t('View auction')))
+  assert.ok(conversation.includes(t('Loading'))&&!conversation.includes('unlock=')&&conversation.includes(t('View auction')))
   assert.ok(!conversation.includes('class="bid-form"')&&!conversation.includes('Watchlist'))
   assert.equal(render(ChatBubble,{...props,opened:true,hidden:true}),'')
   assert.ok(!render(LotDetail,{data,me:4,now:110000,serverTime:110000}).includes('<span>Watchlist</span>'))
@@ -142,7 +142,7 @@ test('Login, signup, reset, provider availability and private chat setup render 
    assert.doesNotMatch(page,/src="\/x\.svg"/i)
   }
   assert.ok(view('signin',{...options,facebook:false}).includes(t('{0} not enabled yet.','Facebook')))
-  for(const mode of ['setup','name','unlock','update']){
+  for(const mode of ['setup','name','update']){
     assert.ok(view(mode).includes('action="/api/auth?logout=1"')&&view(mode).includes(t('Sign out')))
   }
   for(const mode of ['register','setup','name'])assert.ok(view(mode).includes('name="username"'))
@@ -151,7 +151,11 @@ test('Login, signup, reset, provider availability and private chat setup render 
   assert.ok(view('signin',{...options,github:false}).includes(t('{0} not enabled yet.','GitHub')))
   assert.equal(view('register').match(/type="password"/g)?.length,2)
   assert.ok(view('forgot').includes(t('Send reset link'))&&!view('forgot').includes('type="password"'))
-  assert.ok(view('setup').includes(t('Protect your chat'))&&!view('setup').includes('type="email"'))
+  for(const key of ['setup','name']){
+    const form=view(key)
+    assert.ok(form.includes(t('Choose a username'))&&!form.includes('type="email"')&&!form.includes('type="password"'))
+    assert.equal((form.match(/<input /g)||[]).length,1)
+  }
   assert.ok(view('update').includes(t('Save password')))
  }
 })

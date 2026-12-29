@@ -11,4 +11,5 @@ backups
 *.zip
 tests
 supabase
-scripts
+scripts/*
+!scripts/places.mjs

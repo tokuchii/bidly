@@ -79,6 +79,7 @@ export function LanguageProvider({children,initial='en'}:{children:ReactNode;ini
    try{localStorage.setItem(preference,l);localStorage.setItem(currencyKey,c)}catch{}
  },prices.rates,prices.now),[language,currency,prices])
  useEffect(()=>{
+   if(document.querySelector('.notice-page'))return
    document.documentElement.lang=language
    const itemTitle=document.querySelector('.pass-copy h1')?.textContent
    const heading=document.querySelector('.pass-login')?'Sign in to Bidly':document.querySelector('.pass-holder')?'Auction ID':'Live auctions'
@@ -91,11 +92,11 @@ export function LanguageProvider({children,initial='en'}:{children:ReactNode;ini
    const {t}=value
    const field=(el:EventTarget|null)=>el instanceof HTMLInputElement||el instanceof HTMLSelectElement||el instanceof HTMLTextAreaElement
    function clear(e:Event){
-     if(field(e.target))e.target.setCustomValidity('')
+     if(field(e.target)&&!e.target.matches('[data-place]'))e.target.setCustomValidity('')
    }
    function invalid(e:Event){
      const el=e.target
-     if(!field(el))return
+     if(!field(el)||el.matches('[data-place]'))return
      el.setCustomValidity('')
      const v=el.validity
      if(v.valid)return
@@ -111,7 +112,7 @@ export function LanguageProvider({children,initial='en'}:{children:ReactNode;ini
      document.removeEventListener('invalid',invalid,true)
      document.removeEventListener('input',clear,true)
      document.removeEventListener('change',clear,true)
-     document.querySelectorAll('input,select,textarea').forEach(el=>{if(field(el))el.setCustomValidity('')})
+     document.querySelectorAll('input,select,textarea').forEach(el=>{if(field(el)&&!el.matches('[data-place]'))el.setCustomValidity('')})
    }
  },[value])
  return <Locale.Provider value={value}>{children}</Locale.Provider>

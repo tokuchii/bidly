@@ -413,3 +413,33 @@ input,textarea,select{border-radius:14px;background-color:#ffffffde}
  to{opacity:0;transform:scale(1.52)}
 }
 @media(prefers-reduced-motion:reduce),(forced-colors:active){.click-halo{display:none}}
+
+.hf-glass,.hf-photo{pointer-events:none;inset:0;opacity:0;width:100%;height:100%}
+.hf-glass{position:fixed;z-index:25;mask-image:linear-gradient(115deg,#000 2%,#0005 50%,#000)}
+.hf-photo{position:absolute}
+@media(prefers-reduced-motion:no-preference){
+ .bubble-list,.chat-box{animation:chat-focus .26s var(--ease) both}
+ .thread>div:last-child{transform-origin:bottom left;animation:chat-rise .3s var(--spring)}
+ .thread>.mine:last-child{transform-origin:bottom right}
+ @keyframes chat-focus{from{opacity:.4;transform:translateX(7px)}}
+ @keyframes chat-rise{from{opacity:.3;transform:translateY(6px) scale(.975)}}
+}
+@media(prefers-reduced-motion:reduce),(forced-colors:active){.hf-glass,.hf-photo{display:none}}
+
+.place-field{position:relative;margin-top:17px;min-width:0}
+.split .place-field,.place-field label{margin-top:0}
+.place-input{position:relative;margin-top:7px}
+.place-input>svg,.place-input>button{position:absolute;top:50%;transform:translateY(-50%);color:var(--muted)}
+.place-input>svg{pointer-events:none;right:12px}
+.place-input>svg:first-child{left:12px;color:var(--violet)}
+.place-input>button{right:1px;width:37px;height:40px;display:grid;place-items:center}
+.place-input input{padding-inline:36px 35px;text-overflow:ellipsis}
+.place-input input::placeholder{font-size:.9rem}
+.place-menu{position:absolute;top:calc(100% + 6px);left:0;width:max(100%,min(320px,70vw));z-index:12;padding:5px;background:#fcfcff;border:1px solid #deddf3;border-radius:16px;box-shadow:0 12px 38px #39336b2b}
+.place-menu [role=listbox]{max-height:min(235px,31dvh);overflow:auto;overscroll-behavior:contain}
+.place-menu [role=option]{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-radius:11px;font-size:.94rem;line-height:1.3;min-height:44px;overflow-wrap:anywhere}
+.place-menu [role=option]:is(:hover,[data-highlight=true],[aria-selected=true]){background:#eee9ff;color:#542ebc}
+.place-menu small{font-size:.81rem}
+.place-menu>small{padding:10px}
+footer.wrap{flex-wrap:wrap;gap:12px 20px}
+@media(max-width:550px){.place-menu{width:100%}.split:has(.place-field){grid-template-columns:1fr}}

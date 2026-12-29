@@ -1,4 +1,7 @@
 'use client'
+import {matchesPlace} from './places'
+import {LocationPicker} from './LocationPicker'
+import {HyperTransition} from './HyperTransition'
 import ChatBubble,{type Thread} from './ChatBubble'
 import type {Relay} from './typing'
 import SignOut,{useSignedInTab} from './SignOut'
@@ -11,6 +14,7 @@ import {categories,conditions,live,filterPrice,type Feed,type Lot} from './model
 import {Logo,Modal,Select,Spinner,status,photo,type Action} from './ui'
 import Sell from './Sell'
 import Guide from './Guide'
+import {incomingAlerts} from './feedback'
 import {useSounds} from './sound'
 import LotDetail from './Detail'
 
@@ -42,7 +46,9 @@ function events(lots:Lot[],me:number,now:number,t:Translate,money:(n:number,code
 export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initialId:string;signIn:string}){
  useSignedInTab()
  const {t,member,when,remaining,currency,money,estimate,exchange,scale,range}=useLanguage()
- const sounds=useSounds()
+ const sounds=useSounds(true)
+ const hasIncoming=useRef(incomingAlerts())
+ const {chatCue}=sounds
  const [feed,update]=useState<Feed|null>(null)
  const [now,setTime]=useState(0)
  const [page,setPage]=useState<Page>('Explore')
@@ -81,9 +87,10 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
       const data=await r.json() as Feed
       if(n!==sequence.current)return
       clock.current={sent:data.now,received:performance.now()}
+      if(hasIncoming.current(data.me,data.lots))chatCue('received')
       got(target);update(data);setTime(data.now);disconnect(false)
     }catch{if(n===sequence.current)disconnect(true)}
- },[])
+ },[chatCue])
  useEffect(()=>{
    fetchFeed(targetId)
    const refresh=()=>{if(!document.hidden)fetchFeed(targetId)}
@@ -134,6 +141,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
      const r=await fetch('/api/market',{method:'POST',headers:form?{'X-Bidly':'member'}:{'X-Bidly':'member','Content-Type':'application/json'},body:form?data:JSON.stringify(data)})
      const value=await r.json() as {error?:string;id?:string}
      if(!r.ok)throw new Error(value.error||'Please try again.')
+     if(!(data instanceof FormData)&&data.action==='message')chatCue('sent')
      if(success)notify(success)
      if(value.id){detail(value.id);setPage('My listings');apply(empty);search('');changeView('All');window.scrollTo(0,0)}
      await fetchFeed(value.id||targetId)
@@ -165,7 +173,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
    if((filters.min||filters.max)&&converted===null)return false
    const price=converted??0
    if(filters.category&&filters.category!==l.category||filters.condition&&filters.condition!==l.condition||filters.min&&price<Number(filters.min)||filters.max&&price>Number(filters.max))return false
-   return l.location.toLowerCase().includes(filters.location.trim().toLowerCase())&&[l.title,l.category,t(l.category),l.location,l.currency,t(l.delivery)].join(' ').toLowerCase().includes(query.toLowerCase().trim())
+   return matchesPlace(l.location,filters.location)&&[l.title,l.category,t(l.category),l.location,l.currency,t(l.delivery)].join(' ').toLowerCase().includes(query.toLowerCase().trim())
  }).sort((a,b)=>{
    const difference=Number(live(b,now))-Number(live(a,now))
    if(difference)return difference
@@ -188,6 +196,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
  const pulse=(stream==='recent'?activeLots.filter(l=>l.bidAt).sort((a,b)=>b.bidAt!-a.bidAt!):activeLots.sort((a,b)=>a.ends-b.ends)).slice(0,10)
  const activeLot=feed?.detail?.lot.id===id?feed.detail:null
  return <>
+  <HyperTransition scene={page+":"+filters.category}/>
   <header><div className="wrap bar">
     <button className="logo" aria-label={t('Bidly home')} onClick={()=>go('Explore')}><Logo/></button>
     <nav>{pages.slice(0,3).map((p,i)=>{const Icon=ICONS[i];return <button key={p} onClick={()=>go(p)} aria-current={page===p?'page':undefined} className={page===p?'selected':''}><Icon/>{t(p)}</button>})}</nav>
@@ -266,7 +275,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
     {visible<filtered.length&&<button className="btn outline more" onClick={()=>show(visible+12)}>{t('Show more')}</button>}
    </section>
   </main>
-  <footer className="wrap"><span>{t('Bidly · {0}',currency)}</span><a href="https://frankfurter.dev/" target="_blank" rel="noreferrer">Frankfurter ↗ {range}</a><a href="https://elevenlabs.io/sound-effects" target="_blank" rel="noopener noreferrer">{t('Sounds by ElevenLabs')}</a><button onClick={()=>open('guide')}><CircleHelp size={16}/>{t('How it works')}</button></footer>
+  <footer className="wrap"><span>{t('Bidly · {0}',currency)}</span><a href="/privacy">{t('Privacy policy')}</a><a href="/data-deletion">{t('Data deletion')}</a><a href="https://www.geonames.org/" rel="noreferrer" target="_blank">{t('Places by GeoNames')}</a><a href="https://frankfurter.dev/" target="_blank" rel="noreferrer">Frankfurter ↗ {range}</a><a href="https://elevenlabs.io/sound-effects" target="_blank" rel="noopener noreferrer">{t('Sounds by ElevenLabs')}</a><button onClick={()=>open('guide')}><CircleHelp size={16}/>{t('How it works')}</button></footer>
   {panel&&<Modal key={panel} title={t(titles[panel])} close={()=>open(panel==='login'&&id?'detail':'')} wide={panel==='detail'}>
     {error&&<p role="alert" className="error alert">{t(error)}</p>}
     {toast&&<div className="toast" role="status">{t(toast)}</div>}
@@ -292,7 +301,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
     }}>
      <label>{t('Category')}<Select name="category" defaultValue={filters.category}><option value="">{t('All categories')}</option>{categories.map(c=><option key={c} value={c}>{t(c)}</option>)}</Select></label>
      <label>{t('Condition')}<Select name="condition" defaultValue={filters.condition}><option value="">{t('Any condition')}</option>{conditions.map(c=><option key={c} value={c}>{t(c)}</option>)}</Select></label>
-     <label>{t('City and country')}<input name="location" defaultValue={filters.location} placeholder={t('Any location')} maxLength={80}/></label>
+     <LocationPicker initial={filters.location} existing={lots.map(l=>l.location)}/>
      <label>{t('Delivery')}<Select name="shipping" defaultValue={filters.shipping}><option value="">{t('All options')}</option>
        <option value="International shipping">{t('International shipping')}</option>
        <option value="Shipping only">{t('Shipping only')}</option><option value="Meetup only">{t('Meetup only')}</option><option value="Meetup or shipping">{t('Meetup or shipping')}</option>

@@ -35,7 +35,7 @@ export async function POST(req:Request){
   }
   const client=await authClient()
   if(req.headers.get('x-bidly')!=='member'||!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length'))>4096)return reply(400,'invalid')
-  const {action,email,password,provider,auction,pub,username,identifier}=await req.json()
+  const {action,email,password,provider,auction,pub,username,identifier,owner}=await req.json()
   const name=normalizeHandle(username)
   const onError=(error:{code?:string;status?:number})=>{
    if(error.status===429||error.code?.includes('rate_limit'))return reply(429,'rate')
@@ -56,13 +56,12 @@ export async function POST(req:Request){
     const profile=await rpc('bidly_join',{p_handle:name,p_ticket:ticket(name),p_sealed:protectLogin(name,user.uid,user.email),p_pub:action==='join'?pub:null})
     return reply(200,'ok',{me:profile.id})
   }
-  if(action==='chat'){
+  if(action==='device'){
     const user=await identity()
-    if(!user)return reply(401,'signin')
+    if(!user||user.uid!==owner)return reply(401,'signin')
     if(typeof pub!=='string'||!/^[A-Za-z0-9+/]{43}=$/.test(pub))return reply(400,'invalid')
-    const profile=await rpc('bidly_me',{})
-    if(!profile||profile.pub!==pub)return reply(403,'wrongchat')
-    return reply(200,'ok',{me:profile.id})
+    const device=await rpc('bidly_device',{p_pub:pub})
+    return reply(200,'ok',{me:device.me})
   }
   const needPass=['register','signin','update'].includes(action)
   if(needPass&&(typeof password!=='string'||password.length>128||!password||(action!=='signin'&&password.length<12)))return reply(400,'password')
@@ -157,7 +156,7 @@ export async function POST(req:Request){
   }
   return reply(400,'invalid')
  }catch(e){
-  if(e instanceof MarketError)return reply(e.status,e.status===409?'taken':e.message==='Check your chat passphrase.'?'wrongchat':'retry')
+  if(e instanceof MarketError)return reply(e.status,e.status===409?'taken':'retry')
   return reply(503,'retry')
  }
 }

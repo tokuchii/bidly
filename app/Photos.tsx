@@ -1,4 +1,5 @@
 'use client'
+import {HyperTransition} from './HyperTransition'
 import {createContext,useContext,useRef,useState,useEffect,useCallback,type ReactNode} from 'react'
 import {ChevronLeft,ChevronRight,Images,Maximize2,RotateCw,ZoomIn,ZoomOut,X,ImageOff,LoaderCircle} from 'lucide-react'
 import type PhotoSwipe from 'photoswipe'
@@ -198,6 +199,7 @@ export function Photos({urls,title}:Props){
      }
     }}>
      <img key={index+'-'+retry} src={urls[index]} fetchPriority="high" decoding="async" draggable={false} onError={()=>fail(true)} alt={title}/>
+     {count>1&&<HyperTransition scene={urls[index]} photo/>}
      <span className="enlarge"><Maximize2 size={16}/></span>
     </button>}
     {count>1&&<span className="pic-count" aria-live="polite">{index+1} / {count}</span>}

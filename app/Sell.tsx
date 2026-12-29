@@ -1,4 +1,5 @@
 'use client'
+import {LocationPicker} from './LocationPicker'
 import {Photos,usePhotoViewer} from './Photos'
 import {CurrencyOptions,useLanguage} from './language'
 import {useState,useEffect,useRef} from 'react'
@@ -71,7 +72,7 @@ export default function Sell({act,busy,category}:{act:Action;busy:boolean;catego
    </div>
    <label>{t('Description')}<textarea required name="description" rows={3} minLength={10} maxLength={2000} placeholder={t('Describe the item, any flaws, and what’s included.')}/></label>
    <div className="split">
-    <label>{t('City and country')}<input name="location" required placeholder={t('e.g. Manila, Philippines')} minLength={2} maxLength={80}/></label>
+    <LocationPicker required/>
     <label>{t('Delivery')}<Select name="delivery" value={delivery} onChange={e=>ship(e.target.value)}>{deliveries.map(x=><option key={x} value={x}>{t(x)}</option>)}</Select></label>
    </div>
    {delivery==='International shipping'&&<label>{t('Shipping terms')}<textarea name="shippingTerms" required minLength={10} maxLength={500} rows={3} placeholder={t('Destinations, shipping fees, timing and returns')}/></label>}

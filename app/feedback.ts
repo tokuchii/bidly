@@ -21,9 +21,25 @@ export function clickRipple(event:MouseEvent, target:Element){
  window.setTimeout(()=>halo.remove(),420)
 }
 
-export function blimpPlayer(){
+export type Cue='tap'|'sent'|'received'
+// lastMessage counts only incoming messages. Establish a silent baseline
+// per member, and aggregate a burst from multiple conversations into one cue.
+export function incomingAlerts(){
+ let member=0,last:number|null=null
+ return (me:number,lots:{lastMessage:number|null}[])=>{
+   const latest=lots.reduce((t,lot)=>Math.max(t,lot.lastMessage??0),0)
+   if(member!==me){member=me;last=null}
+   const fresh=last!==null&&latest>last
+   last=Math.max(last??0,latest)
+   return fresh
+ }
+}
+
+export function blimpPlayer(withChat=false){
  let ctx:AudioContext|undefined
  let bytes:Promise<ArrayBuffer>|undefined
+ let chatBytes:Promise<ArrayBuffer>|undefined
+ let chatClip:Promise<AudioBuffer>|undefined
  let clip:Promise<AudioBuffer>|undefined
  let output:GainNode|undefined
  let ready:Promise<void>|undefined
@@ -39,9 +55,19 @@ export function blimpPlayer(){
    }
    return bytes
  }
+ function chat(){
+   if(!chatBytes){
+    chatBytes=fetch('/sfx/chat.wav',{cache:'force-cache'}).then(r=>{
+     if(!r.ok)throw Error('Audio unavailable')
+     return r.arrayBuffer()
+    })
+    chatBytes.catch(()=>{chatBytes=undefined})
+   }
+   return chatBytes
+ }
  function enable(value:boolean){
    enabled=value
-   if(value)preload()
+   if(value){preload();if(withChat)chat()}
    else {
     generation++
     output?.disconnect()
@@ -55,7 +81,7 @@ export function blimpPlayer(){
     if(!Audio)return
     if(!ctx||ctx.state==='closed'){
       ctx=new Audio()
-      clip=undefined
+      clip=undefined;chatClip=undefined
       output=undefined
     }
     const context=ctx
@@ -64,6 +90,10 @@ export function blimpPlayer(){
       clip=preload().then(b=>context.decodeAudioData(b.slice(0)))
       clip.catch(()=>{clip=undefined})
     }
+    if(withChat&&!chatClip){
+      chatClip=chat().then(b=>context.decodeAudioData(b.slice(0)))
+      chatClip.catch(()=>{chatClip=undefined})
+    }
     if(!output){
       output=context.createGain()
       output.gain.value=.32
@@ -71,19 +101,22 @@ export function blimpPlayer(){
     }
    }catch{/* Unsupported audio must never block the auction. */}
  }
- async function play(){
+ async function play(cue:Cue='tap'){
    if(!enabled||document.hidden)return
    const start=performance.now()
    const pending=generation
    prepare()
    const context=ctx
-   if(!context||!clip)return
+   const sample=cue==='tap'?clip:chatClip
+   if(!context||!sample)return
    try{
-    const [buffer]=await Promise.all([clip,ready])
+    const [buffer]=await Promise.all([sample,ready])
     if(!enabled||pending!==generation||!output||document.hidden||performance.now()-start>280)return
     if(context.state!=='running')return
     const source=context.createBufferSource()
     source.buffer=buffer
+    if(cue==='sent')source.playbackRate.value=1.25
+    if(cue==='received')source.playbackRate.value=.93
     source.connect(output)
     source.onended=()=>source.disconnect()
     source.start()

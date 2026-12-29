@@ -31,3 +31,56 @@ export function forgetChat(){
   for(const key of Object.keys(sessionStorage))if(key.startsWith('bidly.chat.'))sessionStorage.removeItem(key)
  }catch{/* Storage restrictions must not interrupt sign-out. */}
 }
+
+export type Pair={pub:string;secret:string}
+export function fromSecret(secret:string):Pair{
+ const pair=nacl.box.keyPair.fromSecretKey(decode(secret))
+ return {pub:encode(pair.publicKey),secret:encode(pair.secretKey)}
+}
+export function newPair():Pair{
+ const pair=nacl.box.keyPair()
+ return {pub:encode(pair.publicKey),secret:encode(pair.secretKey)}
+}
+
+// Encrypt the body once, then box its fresh content key for each device.
+// Only a participant's own device keys can open their copy.
+export function sendBox(body:string,lot:string,sender:number,recipient:number,device:Pair,targets:string[]){
+ const keys=[...new Set([device.pub,...targets])]
+ if(keys.length<2||keys.length>16)throw Error('Invalid device list')
+ const key=nacl.randomBytes(nacl.secretbox.keyLength)
+ const nonce=nacl.randomBytes(nacl.secretbox.nonceLength)
+ const payload=utf8(JSON.stringify([lot,sender,recipient,device.pub,body]))
+ const ciphertext=nacl.secretbox(payload,nonce,key)
+ const packs=keys.map(pub=>{
+  const n=nacl.randomBytes(nacl.box.nonceLength)
+  const dest=decode(pub)
+  const packet=nacl.box(key,n,dest,decode(device.secret))
+  return encode(Uint8Array.from([...dest,...n,...packet]))
+ })
+ return ['v2',device.pub,encode(nonce),encode(ciphertext),...packs].join('.')
+}
+export function readBox(box:string,lot:string,sender:number,recipient:number,device:Pair){
+ try{
+  const [version,source,nonce,cipher,...packs]=box.split('.')
+  if(version!=='v2'||packs.length>16||packs.length<2)return null
+  const pub=decode(device.pub)
+  for(const packet of packs){
+   const data=decode(packet)
+   if(data.length!==104||!nacl.verify(pub,data.subarray(0,32)))continue
+   const key=nacl.box.open(data.subarray(56),data.subarray(32,56),decode(source),decode(device.secret))
+   if(!key)return null
+   const raw=nacl.secretbox.open(decode(cipher),decode(nonce),key)
+   if(!raw)return null
+   const [id,from,to,author,text]=JSON.parse(new TextDecoder().decode(raw))
+   return id===lot&&from===sender&&to===recipient&&author===source&&typeof text==='string'?text:null
+  }
+ }catch{/* Ignore malformed packets. */}
+ return null
+}
+
+export function addressedTo(body:string,pub:string){
+ try{
+  if(body.startsWith('v1.'))return true
+  return body.split('.').slice(4).some(item=>encode(decode(item).subarray(0,32))===pub)
+ }catch{return false}
+}

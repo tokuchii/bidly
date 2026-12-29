@@ -11,6 +11,10 @@ function derive(label:string){
  if(!secret||secret.length<32)throw Error('Missing sign-in key')
  return createHmac('sha256',secret).update('bidly.login.v1/'+label).digest()
 }
+// Only authenticated pages receive this account binding. It cannot create a device key.
+export function chatTag(uid:string){
+ return derive('device-binding/'+uid).toString('base64url')
+}
 export function ticket(name:string){
  return derive('lookup/'+name).toString('hex')
 }

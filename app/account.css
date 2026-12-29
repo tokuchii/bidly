@@ -112,3 +112,6 @@
 }
 
 .provider-notice{margin:10px 0 0}
+.policy-links{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;color:#68647c;font-size:.8rem;margin-top:16px}
+.policy-links a:hover,.policy-links a:focus-visible{text-decoration:underline;color:var(--violet)}
+.auth-frame .hf-glass{border-radius:inherit}

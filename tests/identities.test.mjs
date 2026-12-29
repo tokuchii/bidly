@@ -4,7 +4,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
 import {normalizeHandle,ticket,openLogin,protectLogin} from '../app/handles.ts'
-import {seal,credentials,unseal} from '../app/messenger.ts'
+import {newPair,sendBox,readBox,seal,credentials,unseal} from '../app/messenger.ts'
 
 test('Confirmed Auth identity owns exactly one private profile, thread and bidding history',async t=>{
  process.env.BIDLY_GATE_KEY=randomBytes(40).toString('hex')
@@ -80,7 +80,31 @@ test('Confirmed Auth identity owns exactly one private profile, thread and biddi
  assert.ok(!JSON.stringify(await feed()).includes('@example.invalid'))
  await as(0)
  assert.equal(unseal((await feed()).detail.messages[0].body,id,buyer.id,seller.id,buyer.pub,seller.secret),'Can I collect it?')
+ const register=pub=>q('public.bidly_device($1)',[pub])
+ const senderDevice=newPair(),recipientDevice=newPair()
+ assert.equal((await register('bogus')).status,400)
+ await assert.rejects(q('(select count(*) from bidly.chat_devices)'),/permission denied/)
+ assert.equal((await register(senderDevice.pub)).me,seller.id)
+ await as(1)
+ assert.equal((await register(recipientDevice.pub)).me,buyer.id)
+ await as(0)
+ const current=(await feed()).detail
+ assert.equal(current.legacy,false)
+ assert.deepEqual(current.devices[buyer.id],[recipientDevice.pub])
+ const packet=from=>sendBox('Yes, at noon.',id,seller.id,buyer.id,from,current.devices[buyer.id])
+ assert.equal((await mutate({action:'message',peer:buyer.id,body:packet(newPair())})).status,400)
+ const value=packet(senderDevice)
+ assert.ok((await mutate({action:'message',peer:buyer.id,body:value})).ok)
+ assert.equal(readBox((await feed()).detail.messages[1].body,id,seller.id,buyer.id,senderDevice),'Yes, at noon.')
+ await as(1)
+ const history=(await feed()).detail.messages
+ assert.equal(history[0].body,body)
+ assert.equal(readBox(history[1].body,id,seller.id,buyer.id,recipientDevice),'Yes, at noon.')
+ await as(2)
+ assert.equal((await feed()).detail.devices[buyer.id],undefined)
+ assert.equal((await feed()).detail.messages.length,0)
  await as(null)
+ await assert.rejects(register(senderDevice.pub),/permission denied/)
  assert.equal((await pass(code)).role,'guest')
  await assert.rejects(q('(select count(*) from bidly.handles)'),/permission denied/)
  assert.equal(await resolve('member1'),null)

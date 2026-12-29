@@ -9,7 +9,7 @@ A Next.js auction marketplace for Vercel and Supabase PostgreSQL. Buyers and sel
 - After verification, confirm your username during profile setup. Use 3–30 English letters, numbers or underscores. The name is saved in lowercase and becomes yours when setup succeeds. You can choose another if it is taken. Existing profiles without a username can add one without changing their chat key.
 - Select your avatar → **Connected accounts** to see verified sign-in identities, connect another provider if enabled or set a password after joining through a social provider. Use the same verified email across providers when possible.
 - Use **Sign out** in the account menu or **Connected accounts**. This clears the current browser session and notifies other Bidly tabs in the same browser. Other devices stay signed in.
-- On first sign-in, create a separate chat passphrase. Save it securely. Resetting the account password cannot unlock old conversations without the chat passphrase.
+- After sign-in, choose a username. The browser sets up encrypted chat automatically. The optional **Restore older messages** action is only for retrieving history protected by a previous passphrase.
 - Open a listing and tap **Ask seller** to ask about condition or shipping before bidding. The floating **Inbox** bubble groups conversations by auction and participant. Minimize it while browsing and reopen it to resume. Unsent drafts stay in memory in this tab until sent or the page is reloaded. Select the item thumbnail to return to its auction. The unread count and sent/seen labels update while the page is open. Block prevents new messages from a member across all auctions.
 - **Latest bids** and **Ending soon** show actual live items. Watchlist saves an auction. **My bids**, **My listings** and Activity show progress through closing. Bids must be confirmed. Official bid amounts use the listing currency. Converted amounts are estimates.
 - After closing, other inquiries become read-only. The winning thread stays open. Select **Share tracking details** to send the courier and tracking number for a shipped item. The recipient can copy the number into the courier’s tracking site. The app does not independently check a shipment or payment.
@@ -38,7 +38,7 @@ Earlier listings, accounts and bids remain on the original Bidly service. **Prev
 
 ## Installation for another project
 
-Use Node 24, a clean Supabase PostgreSQL project and Next.js on Vercel. Leave the private bidly schema outside the exposed schemas. Create a no-login placeholder role named bidly_runtime for the initial historical migration, then apply the three files in supabase/migrations in filename order. The second migration revokes the old role's privileges and uses Supabase Auth exclusively. No membership data, production secrets or photo uploads are included.
+Use Node 24, a clean Supabase PostgreSQL project and Next.js on Vercel. Leave the private bidly schema outside the exposed schemas. Create a no-login placeholder role named bidly_runtime for the initial historical migration, then apply all files in supabase/migrations in filename order. The second migration revokes the old role's privileges and uses Supabase Auth exclusively. No membership data, production secrets or photo uploads are included.
 
 Set the variables from .env.example using a private .env.local file for local development or the Vercel production project settings. SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY come from the Supabase Connect dialog. SITE_URL must match the exact HTTPS origin or http://localhost:3000 in development. Adjust provider callbacks and the app redirect allowlist to your project.
 
@@ -63,8 +63,8 @@ The local flow script uses a loopback authentication test double on port 54381 a
 
 ## Privacy and operating limits
 
-- Browser-generated TweetNaCl keys protect message contents. A separate chat passphrase derives the chat key locally with PBKDF2 and HKDF. Only the public key is submitted to the app. The private key remains in per-tab session storage. Use **Unlock chat** in a new tab. The server sees encrypted bodies, member IDs, public keys, auction IDs, timestamps and read state. There is no independent key verification, forward secrecy or third-party security audit.
-- The typing indicator uses Supabase Realtime Broadcast over an opaque channel derived from the two chat keys and the auction. Transient typing, idle and refresh events are encrypted separately from messages. Drafts are never transmitted. The channel uses a publishable key with public Broadcast enabled. The transport can observe event timing. If WebSockets are unavailable the app continues to poll for messages. The chat indicator requires both participants to have the same conversation open and unlocked.
+- Each browser generates a TweetNaCl device identity. IndexedDB stores its private material encrypted using a non-extractable Web Crypto key and an account-specific binding. Restricted storage can fall back to tab-only keys. The private key stays on the device. Signing out clears temporary keys. A fresh content key is encrypted for the participants’ registered browsers (up to six recent devices each). New devices receive subsequent messages. Keep the original browser data to read earlier messages. The server sees encrypted bodies, member IDs, public keys, auction IDs, timestamps and read state. There is no independent key verification, forward secrecy or third-party security audit.
+- The typing indicator uses Supabase Realtime Broadcast over an opaque channel derived from the two chat keys and the auction. Transient typing, idle and refresh events are encrypted separately from messages. Drafts are never transmitted. The channel uses a publishable key with public Broadcast enabled. The transport can observe event timing. If WebSockets are unavailable the app continues to poll for messages. The chat indicator requires both participants to have the same conversation open.
 - Confirmation and recovery use browser-bound PKCE. A link opened on another device may require a fresh request. Do not share links, verification codes or passwords with other bidders.
 - Up to 200 recent messages per thread and 100 recent bids are shown. The app polls while the page is visible. It does not provide background push notifications.
 - JPEG uploads are compressed in the browser and stored transactionally in PostgreSQL. Monitor storage before expanding usage. Plan moderation, dispute handling, backup tests and capacity checks before a commercial rollout.
@@ -79,3 +79,10 @@ Provider icons are from [Auth.js Google](https://authjs.dev/img/providers/google
 - [Email delivery](https://supabase.com/docs/guides/auth/auth-smtp)
 - [Auth redirects](https://supabase.com/docs/guides/auth/redirect-urls)
 - [Account linking](https://supabase.com/docs/guides/auth/auth-identity-linking)
+
+## Public notices and interface
+
+- `/privacy` and `/data-deletion` are public, server-rendered pages. The operator handles deletion requests by email. Use the instructions URL in Meta, not an automated callback. Review the notices and replace the contact when changing operators.
+- Chat uses a short original Sound effect on successful sends and new incoming messages. The sound toggle also controls the tap effect. Page changes are silent.
+- HyperFrames shader transitions load on demand. Motion preferences and unsupported devices retain ordinary navigation and photo controls.
+- The prebuild and predev scripts partition location names from [cities.json](https://github.com/lutangar/cities.json) by initial, using [GeoNames](https://www.geonames.org/) data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Place labels are normalized and deduplicated. Coordinates are discarded. Location search uses these public static assets locally.

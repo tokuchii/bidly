@@ -129,3 +129,8 @@
  .bubble-product{padding:5px 14px}
  .bubble-pane .talk-head{margin-block:2px}
 }
+.history-tools{padding:5px 0;text-align:center;flex:none}
+.history-tools form{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.history-tools input{padding:8px;min-width:0;flex:1 1 145px;font-size:16px;border-radius:12px;border:1px solid #dcdbe9}
+.history-tools button{min-height:38px}
+.history-tools small{flex-basis:100%}

@@ -11,7 +11,7 @@ function leave(){
  window.location.replace('/login')
 }
 
-// Session cookies are shared between tabs, but each tab has its own chat key.
+// Notify every tab to discard in-memory chat state and any temporary keys.
 export function useSignedInTab(active=true){
  useEffect(()=>{
   if(!active)return

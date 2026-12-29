@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync,readdirSync} from 'node:fs'
-import {blimpPlayer,clickRipple,isUserClick} from '../app/feedback.ts'
+import {incomingAlerts,blimpPlayer,clickRipple,isUserClick} from '../app/feedback.ts'
 
 test('Mouse, touch and keyboard activations qualify, with no duplicate label or programmatic clicks',()=>{
  const direct={isTrusted:true,button:0}
@@ -21,7 +21,7 @@ test('Mouse, touch and keyboard activations qualify, with no duplicate label or 
 test('One blimp per click, no sound on preload or mute, no late playback after mute',async t=>{
  let starts=0,requests=0,decodes=0
  const wav=readFileSync('public/sfx/blimp.wav')
- assert.deepEqual(readdirSync('public/sfx'),['blimp.wav'])
+ assert.deepEqual(readdirSync('public/sfx').sort(),['blimp.wav','chat.wav'])
  assert.equal(wav.toString('ascii',0,4),'RIFF')
  assert.ok(wav.byteLength<7500)
  const oldFetch=globalThis.fetch
@@ -96,4 +96,40 @@ test('Mouse ripple respects reduced motion, keyboard input and the modal layer',
  assert.equal(added,0)
  clickRipple(mouse,target)
  assert.equal(added,1)
+})
+
+test('Chat tones ignore first loads, duplicates, read updates, old results, hidden tabs and mute',async t=>{
+ const incoming=incomingAlerts()
+ const sample=(me,...times)=>incoming(me,times.map(lastMessage=>({lastMessage})))
+ assert.equal(sample(1,null,20),false)
+ assert.equal(sample(1,20,null),false)
+ assert.equal(sample(1,21,24),true)
+ assert.equal(sample(1,21,24),false)
+ assert.equal(sample(1,18),false)
+ assert.equal(sample(1,24),false)
+ assert.equal(sample(2,99),false)
+ const oldFetch=globalThis.fetch,played=[]
+ t.after(()=>{globalThis.fetch=oldFetch;delete globalThis.window;delete globalThis.document})
+ globalThis.document={hidden:false}
+ globalThis.fetch=async path=>new Response(readFileSync('public'+path))
+ globalThis.window={AudioContext:class {
+  state='running'
+  async decodeAudioData(data){return data}
+  createGain(){return {gain:{},connect(){},disconnect(){}}}
+  createBufferSource(){return {playbackRate:{value:1},connect(){},start(){played.push([this.playbackRate.value,this.buffer.byteLength])}}}
+  async close(){}
+ }}
+ const player=blimpPlayer(true)
+ player.enable(true)
+ await player.play('sent')
+ await player.play('received')
+ document.hidden=true
+ await player.play('received')
+ document.hidden=false
+ player.enable(false)
+ await player.play('sent')
+ player.dispose()
+ assert.equal(played.length,2)
+ assert.ok(played[0][0]>played[1][0])
+ assert.equal(played[1][1],readFileSync('public/sfx/chat.wav').length)
 })
