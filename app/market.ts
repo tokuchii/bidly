@@ -1,3 +1,4 @@
+import {listingArea} from './distance.ts'
 import {currencies} from './currency.ts'
 import { categories, conditions, deliveries, durations, maxBid } from './models.ts'
 
@@ -24,7 +25,12 @@ export function listing(data:Record<string,unknown>){
   if(!durations.some(d=>d[0]===duration)) throw new MarketError('Choose an auction duration.')
   const currency=choice(data.currency??'PHP',currencies)
   const shippingTerms=data.delivery==='International shipping'?clean(data.shippingTerms,10,500,'Shipping terms'):''
-  return {currency,shippingTerms,title:clean(data.title,3,80,'Title'),category:choice(data.category,categories),
+  let area=null
+  if(data.area!==undefined){
+   try{area=listingArea(JSON.parse(String(data.area)))}catch{}
+   if(!area)throw new MarketError('Invalid request.')
+  }
+  return {...(area?{area}:{}),currency,shippingTerms,title:clean(data.title,3,80,'Title'),category:choice(data.category,categories),
     condition:choice(data.condition,conditions), description:clean(data.description,10,2000,'Description'),
     location:clean(data.location,2,80,'City or province'), delivery:choice(data.delivery,deliveries),
     opening:price(Number(data.opening)), step:price(Number(data.step)), duration}

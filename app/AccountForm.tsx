@@ -1,9 +1,9 @@
 'use client'
 import {HyperTransition} from './HyperTransition'
-import {useEffect,useState,type FormEvent} from 'react'
+import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {ArrowLeft,ArrowRight,Eye,EyeOff,LockKeyhole,Mail,MailCheck,UserRound} from 'lucide-react'
 import SignOut,{useSignedInTab} from './SignOut'
-import {social,none,type Providers,type Platform,isPlatform} from './social'
+import {social,none,type Providers} from './social'
 import {useLanguage} from './language'
 import {forgetChat} from './messenger'
 import {deviceKeys} from './device-keys'
@@ -11,7 +11,7 @@ import {Logo,Spinner} from './ui'
 import {auctionPath,passPath,passPhoto,reference,type PassData} from './pass-data'
 
 type Mode='signin'|'register'|'forgot'|'update'|'setup'|'check'|'name'
-export type AccountProps={data?:PassData|null;auction?:string;options?:Providers;suggestion?:string;mode?:Mode;failed?:boolean;chatTag?:string}
+export type AccountProps={data?:PassData|null;auction?:string;options?:Providers;suggestion?:string;mode?:Mode;failed?:boolean|'social';chatTag?:string}
 const titles={name:'Choose a username',signin:'Sign in to Bidly',register:'Create an account',forgot:'Reset password',update:'Choose a new password',setup:'Choose a username',check:'Check your email'}
 const messages:Record<string,string>={
  configuration:'This sign-in option needs setup. Use your email for now.',
@@ -40,7 +40,13 @@ export function AccountForm({data,auction,options=none,mode='signin',failed,chat
  useEffect(()=>{if(!chatTag)forgetChat()},[chatTag])
  const [state,view]=useState<Mode>(mode)
  const [busy,working]=useState('')
- const [error,fail]=useState(failed?messages.expired:'')
+ const [error,fail]=useState(failed==='social'?messages.provider:failed?messages.expired:'')
+ const leaving=useRef(false)
+ useEffect(()=>{
+  const reset=()=>{leaving.current=false}
+  window.addEventListener('pageshow',reset)
+  return ()=>window.removeEventListener('pageshow',reset)
+ },[])
  const [identifier,setIdentifier]=useState('')
  const [username,setUsername]=useState(suggestion)
  const [email,setEmail]=useState('')
@@ -61,29 +67,27 @@ export function AccountForm({data,auction,options=none,mode='signin',failed,chat
  }
  const hint=state==='forgot'?'We’ll send a password reset link to your email.':
   state==='register'?'Verify your email to start bidding and selling.':state==='signin'?(data?'Sign in to return to this auction. You can review your bid before confirming.':'Bid, ask a seller, or start an auction.'):''
- async function send(event?:FormEvent<HTMLFormElement>,provider?:Platform){
-  event?.preventDefault()
+ async function send(event:FormEvent<HTMLFormElement>){
+  event.preventDefault()
   if(busy)return
-  fail('');working(provider||state)
+  fail('');working(state)
   try{
-   const form=event?new FormData(event.currentTarget):null
-   const password=String(form?.get('password')||'')
-   if(!provider&&confirm&&password!==form?.get('repeat')){fail('Passwords do not match.');return}
-   const action=provider?'oauth':state==='setup'?'join':state
+   const form=new FormData(event.currentTarget)
+   const password=String(form.get('password')||'')
+   if(confirm&&password!==form.get('repeat')){fail('Passwords do not match.');return}
+   const action=state==='setup'?'join':state
    const body:Record<string,unknown>={action,auction:id}
-   if(!provider&&chooseName)body.username=String(form?.get('username')||'').trim()
-   if(provider)body.provider=provider
-   else if(profile){
+   if(chooseName)body.username=String(form.get('username')||'').trim()
+   if(profile){
      if(state==='setup'&&chatTag)body.pub=(await deviceKeys(chatTag)).pub
    }else{
-    if(emailEntry)body.email=String(form?.get('email')||'').trim()
-    if(state==='signin')body.identifier=String(form?.get('identifier')||'').trim()
+    if(emailEntry)body.email=String(form.get('email')||'').trim()
+    if(state==='signin')body.identifier=String(form.get('identifier')||'').trim()
     if(state!=='forgot')body.password=password
    }
    const res=await fetch('/api/auth',{method:'POST',headers:{'X-Bidly':'member','Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'})
    const result=await res.json()
    if(!res.ok){fail(messages[result.state]||messages.retry);return}
-   if(result.state==='oauth'&&result.url){window.location.assign(result.url);return}
    if(result.state==='check'){setRecovery(state==='forgot');go('check');return}
    if(result.state!=='ok'){fail(messages.retry);return}
    window.location.replace(profile?target:login)
@@ -112,9 +116,16 @@ export function AccountForm({data,auction,options=none,mode='signin',failed,chat
       <button type="button" className="btn primary block" onClick={()=>go('signin')}>{t('Back to sign in')}</button>
     </div>:<>
       {regular&&<>
-        <div className="auth-providers">{social.map(([key,name])=><button type="button" key={key}
-         disabled={!!busy||!options[key]} aria-label={t('Continue with {0}',name)} title={!options[key]?t('This option is not available yet.'):undefined}
-         onClick={()=>send(undefined,key)}>{busy===key?<Spinner/>:<img src={'/'+key+'.svg'} alt="" width={19} height={19}/>}{name}</button>)}</div>
+        <form className="auth-providers" action="/auth/start" method="post" target="_self"
+         onSubmit={e=>{
+          if(leaving.current){e.preventDefault();return}
+          leaving.current=true
+          window.setTimeout(()=>{leaving.current=false},7000)
+         }}>
+         <input type="hidden" name="auction" value={id||''}/>
+         {social.map(([key,name])=><button type="submit" name="provider" value={key} key={key}
+         disabled={!!busy||!options[key]} aria-label={t('Continue with {0}',name)} title={!options[key]?t('This option is not available yet.'):undefined}><img src={'/'+key+'.svg'} alt="" width={19} height={19}/>{name}</button>)}
+        </form>
         {error&&providerError&&regular&&<p className="auth-error provider-notice" role="alert">{t(error)}</p>}
         {!!disabledProviders&&<p className="auth-unavailable">{t('{0} not enabled yet.',disabledProviders)}</p>}
         <div className="auth-or">{state==='signin'?t('or sign in with a password'):t('or use email')}</div>
@@ -138,7 +149,7 @@ export function AccountForm({data,auction,options=none,mode='signin',failed,chat
        {state==='signin'&&<button type="button" className="auth-link forgot-link" disabled={!!busy} onClick={()=>go('forgot')}>{t('Forgot password?')}</button>}
        {accountEntry&&!options.email&&<p className="auth-error" role="alert">{t('Sign-in is temporarily unavailable.')}</p>}
        {error&&(!regular||!providerError)&&<p className="auth-error" role="alert">{t(error)}</p>}
-       <button type="submit" className="btn primary auth-submit" disabled={!!busy||(accountEntry&&!options.email)}>{busy&&!isPlatform(busy)?<Spinner/>:<>{t(state==='signin'?'Sign in':state==='register'?'Create an account':state==='forgot'?'Send reset link':state==='update'?'Save password':'Continue')}<ArrowRight size={17}/></>}</button>
+       <button type="submit" className="btn primary auth-submit" disabled={!!busy||(accountEntry&&!options.email)}>{busy?<Spinner/>:<>{t(state==='signin'?'Sign in':state==='register'?'Create an account':state==='forgot'?'Send reset link':state==='update'?'Save password':'Continue')}<ArrowRight size={17}/></>}</button>
       </form>
       {regular&&(options.signup||state==='register')&&<div className="auth-switch">{t(state==='signin'?'New to Bidly?':'Already have an account?')} <button type="button" disabled={!!busy} className="auth-link" onClick={()=>go(state==='signin'?'register':'signin')}>{t(state==='signin'?'Create an account':'Sign in')}</button></div>}
       {state==='forgot'&&<button type="button" disabled={!!busy} className="auth-link auth-return" onClick={()=>go('signin')}><ArrowLeft size={15}/>{t('Back to sign in')}</button>}

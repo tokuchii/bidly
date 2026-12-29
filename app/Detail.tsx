@@ -1,4 +1,6 @@
 'use client'
+import {DistanceBadge} from './Nearby'
+import type {Distance} from './distance'
 import {SharePass} from './SharePass'
 import {reference} from './pass-data'
 import {Translate} from './Translate'
@@ -9,8 +11,8 @@ import {Heart,Clock3,MapPin,Gavel,Check,LockKeyhole,ChevronDown,Plus,Minus,Info,
 import {live,party,nextBid,maxBid,type Detail} from './models'
 import {photo,status,Spinner,type Action} from './ui'
 
-type Props={onChat?:(peer:number)=>void;login?:(()=>void);data:Detail;me:number;now:number;serverTime:number;act:Action;busy:boolean;notify:(s:string)=>void}
-export default function LotDetail({onChat,login,data,me,now,serverTime,act,busy,notify}:Props){
+type Props={distance?:Distance;onChat?:(peer:number)=>void;login?:(()=>void);data:Detail;me:number;now:number;serverTime:number;act:Action;busy:boolean;notify:(s:string)=>void}
+export default function LotDetail({distance,onChat,login,data,me,now,serverTime,act,busy,notify}:Props){
  const {t,member,when,remaining,language,currency,money:format,estimate,range}=useLanguage()
  const {lot:l,bids}=data
  const money=(value:number)=>format(value,l.currency)
@@ -48,6 +50,7 @@ export default function LotDetail({onChat,login,data,me,now,serverTime,act,busy,
   <div className="info">
    <div className="eyebrow">{t(l.category)} · {t(l.condition)}</div><h2>{l.title}</h2>
    <p className="muted flex"><MapPin size={16}/>{l.location} · {t(l.delivery)}</p>
+   <DistanceBadge distance={distance}/>
    {l.shippingTerms&&<div className="shipping-terms"><b>{t('Shipping terms')}</b><p className="longtext" dir="auto">{l.shippingTerms}</p></div>}
    <div className="price-box">
     <div><small>{t(l.top?(final?'Winning bid':'Current bid'):'Starting price')}</small><strong key={l.top}>{money(l.top??l.opening)}</strong>{currency!==l.currency&&<small className="estimate">{estimate(l.top??l.opening,l.currency)}</small>}</div>

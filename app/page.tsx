@@ -6,6 +6,7 @@ import {projectUrl,publishable} from './settings'
 import {chatTag} from './handles'
 import {DeviceChat} from './DeviceChat'
 import Marketplace from './Marketplace'
+export const metadata={referrer:'strict-origin'}
 export const dynamic='force-dynamic'
 export default async function Home({searchParams}:{searchParams:Promise<{auction?:string}>}) {
  const id=(await searchParams)?.auction

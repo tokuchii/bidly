@@ -2,14 +2,14 @@ import {placeKey} from './places.ts'
 
 export type Point={lat:number;lng:number}
 export type Address={city:string;region:string;country:string;district:string;street:string;postal:string}
-export type PinChoice={point:Point|null;address:Address}
+export type PinChoice={point:Point|null;address:Address;cityOnly?:boolean;accuracy?:number}
 export const blankAddress:Address={city:'',country:'',region:'',street:'',district:'',postal:''}
 
-export function pointOf(value:unknown):Point|null{
+export function pointOf(value:unknown,precision=4):Point|null{
  if(!value||typeof value!=='object')return null
  const {lat,lng}=value as Point
  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>85.0511||Math.abs(lng)>180)return null
- return {lat:+lat.toFixed(4),lng:+lng.toFixed(4)}
+ return {lat:+lat.toFixed(precision),lng:+lng.toFixed(precision)}
 }
 // The sole location string passed to a listing or the market filter.
 export function displayPlace(address:Address){

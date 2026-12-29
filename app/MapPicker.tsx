@@ -19,8 +19,9 @@ export function MapPicker({initial,close,save,filter=false}:Props){
  const {t}=useLanguage()
  const title=useId()
  const modal=useRef<HTMLDialogElement>(null)
- const [view,move]=useState<View|null>(initial?.point?{point:initial.point,zoom:16}:null)
+ const [view,move]=useState<View|null>(initial?.point?{point:initial.point,zoom:initial.cityOnly?13:17,accuracy:initial.accuracy}:null)
  const [address,fill]=useState<Address>(initial?.address??blankAddress)
+ const [cityOnly,setCityOnly]=useState(initial?.cityOnly??false)
  const [status,setStatus]=useState<Status>('idle')
  const job=useRef<AbortController|null>(null)
  const cache=useRef(new Map<string,Address>())
@@ -45,7 +46,7 @@ export function MapPicker({initial,close,save,filter=false}:Props){
  async function searchCity(label:string){
   const signal=begin()
   const data=fromCity(label)
-  fill(data);setStatus('looking');move(null)
+  setCityOnly(true);fill(data);setStatus('looking');move(null)
   try{
    const res=await fetch('/places/centers-'+placeBucket(placeKey(label))+'.json',{signal})
    const [lat,lng]=(await res.json())[label]
@@ -54,10 +55,11 @@ export function MapPicker({initial,close,save,filter=false}:Props){
    if(!signal.aborted){move({point,zoom:13});setStatus('approximate')}
   }catch{if(!signal.aborted)setStatus('approximate')}
  }
- function drop(point:Point,zoom?:number){
+ function drop(point:Point,zoom?:number,accuracy?:number){
   const signal=begin()
-  move({point,zoom})
-  const id=point.lat+','+point.lng
+  setCityOnly(false)
+  move({point,zoom,accuracy})
+  const id=JSON.stringify(pointOf(point))
   const saved=cache.current.get(id)
   if(saved){fill(saved);setStatus('found');return}
   fill(blankAddress);setStatus('looking')
@@ -68,7 +70,7 @@ export function MapPicker({initial,close,save,filter=false}:Props){
    let result:Address|null=null
    try{
     const response=await fetch('/api/location',{method:'POST',signal,cache:'no-store',
-     headers:{'Content-Type':'application/json','X-Bidly':'member'},body:JSON.stringify(point)})
+     headers:{'Content-Type':'application/json','X-Bidly':'member'},body:id})
     if(response.ok)result=(await response.json()).address
    }catch{}
    if(signal.aborted)return
@@ -97,8 +99,8 @@ export function MapPicker({initial,close,save,filter=false}:Props){
    if(!navigator.geolocation)return denied()
    navigator.geolocation.getCurrentPosition(({coords})=>{
     if(signal.aborted)return
-    const point=pointOf({lat:coords.latitude,lng:coords.longitude})
-    if(point)drop(point,17);else denied()
+    const point=pointOf({lat:coords.latitude,lng:coords.longitude},6)
+    if(point)drop(point,coords.accuracy>120?15:18,coords.accuracy);else denied()
    },denied,{enableHighAccuracy:true,maximumAge:30000,timeout:10000})
   }catch{denied()}
  }
@@ -130,17 +132,20 @@ export function MapPicker({initial,close,save,filter=false}:Props){
        {fields.map(([field,name])=><label key={field} className={'pin-'+field}>{t(name)}
         <input type="text" autoComplete="off" dir="auto" value={address[field]} disabled={pending}
          required={field==='country'||field==='city'} maxLength={field==='postal'?20:100}
-         onChange={e=>{fill({...address,[field]:e.currentTarget.value});setStatus('idle')}}/>
+         onChange={e=>{
+          if(cityOnly&&(field==='city'||field==='country'))move(null)
+          fill({...address,[field]:e.currentTarget.value});setStatus('idle')
+         }}/>
        </label>)}
       </div>
       {label.length>80&&<small role="alert">{t('Shorten the city or country name.')}</small>}
-      <small className="pin-privacy"><ShieldCheck size={17}/>{t(filter?'Only the city and country are used to filter.':'Only the city and country appear on the listing.')}</small>
+      <small className="pin-privacy"><ShieldCheck size={17}/>{t(filter?'Only the city and country are used to filter.':'Your exact pin and street stay off the listing.')}</small>
       <small className="pin-terms">{t('OpenStreetMap provides the map. Photon looks up the pin.')} <a href="/privacy" target="_blank" rel="noreferrer">{t('Privacy policy')}</a></small>
      </div>
     </div>
     <div className="pin-foot">
      <button type="button" className="btn outline" onClick={close}>{t('Cancel')}</button>
-     <button type="button" className="btn primary" disabled={pending||label.length<2||label.length>80} onClick={()=>save({point:view?.point??null,address})}><Check size={17}/>{t('Use this location')}</button>
+     <button type="button" className="btn primary" disabled={pending||label.length<2||label.length>80} onClick={()=>save({point:view?.point??null,address,cityOnly,accuracy:view?.accuracy})}><Check size={17}/>{t('Use this location')}</button>
     </div>
    </div>
  </dialog>,document.body)

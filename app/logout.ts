@@ -2,13 +2,15 @@ export const logoutPath='/api/auth?logout=1'
 export const logoutNotice='bidly.signed-out'
 
 // A native POST from a page with no-referrer sends Origin: null. Accept that
-// case only for a same-origin form navigation, never for other auth actions.
-export function sameOriginLogoutForm(headers:Headers){
+// case only for a same-origin form navigation, never a JSON request.
+export function sameOriginForm(headers:Headers){
  const origin=headers.get('origin')
  return (origin===null||origin==='null')&&headers.get('sec-fetch-site')==='same-origin'&&
   headers.get('sec-fetch-mode')==='navigate'&&
   headers.get('content-type')?.split(';')[0].trim()==='application/x-www-form-urlencoded'
 }
+
+export const sameOriginLogoutForm=sameOriginForm
 
 export function sessionCookie(name:string,project:string){
  if(name==='bidly-flow')return true

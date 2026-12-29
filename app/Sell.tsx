@@ -1,4 +1,5 @@
 'use client'
+import {listingArea} from './distance'
 import {MapPicker} from './MapPicker'
 import {displayPlace,type PinChoice} from './geography'
 import {Photos,usePhotoViewer} from './Photos'
@@ -34,6 +35,7 @@ export default function Sell({act,busy,category}:{act:Action;busy:boolean;catego
  const [delivery,ship]=useState(deliveries[0])
  const [photos,set]=useState<Preview[]>([])
  const [location,setLocation]=useState<PinChoice|null>(null)
+ const [useArea,shareArea]=useState(true)
  const [pin,setPin]=useState(false)
  const [warning,warn]=useState('')
  const [working,work]=useState(false)
@@ -59,6 +61,10 @@ export default function Sell({act,busy,category}:{act:Action;busy:boolean;catego
    if(!photos.length){warn('Add at least one photo of the item.');scroll();return}
    if(!location){setPin(true);return}
    const data=new FormData(e.currentTarget)
+   if(useArea&&location.point){
+    const area=listingArea({...location.point,cityOnly:!!location.cityOnly})
+    if(area)data.set('area',JSON.stringify(area))
+   }
    photos.forEach((p,i)=>data.append('photo',p.file,'item-'+i+'.jpg'))
    setReview(data);scroll()
   }}>
@@ -85,6 +91,7 @@ export default function Sell({act,busy,category}:{act:Action;busy:boolean;catego
     </div>
     <label>{t('Delivery')}<Select name="delivery" value={delivery} onChange={e=>ship(e.target.value)}>{deliveries.map(x=><option key={x} value={x}>{t(x)}</option>)}</Select></label>
    </div>
+   {location?.point&&!location.cityOnly&&<label className="near-permission"><input type="checkbox" checked={useArea} onChange={e=>shareArea(e.target.checked)}/><span>{t('Use my approximate area for Nearby')}<small>{t('Members can see a rounded area. Turn off to use only the city.')}</small></span></label>}
    {delivery==='International shipping'&&<label>{t('Shipping terms')}<textarea name="shippingTerms" required minLength={10} maxLength={500} rows={3} placeholder={t('Destinations, shipping fees, timing and returns')}/></label>}
    <label>{t('Auction currency')}<Select name="currency" value={code} onChange={e=>setCode(e.target.value)}><CurrencyOptions/></Select></label>
    <small>{t('Bids and payment stay in {0}. Enter whole units.',code)}</small>

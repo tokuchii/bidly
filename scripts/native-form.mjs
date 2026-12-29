@@ -3,7 +3,7 @@ import https from 'node:https'
 
 // Node fetch always overwrites Sec-Fetch-Mode with "cors". Send an actual navigation header.
 export const formHeaders={'Content-Type':'application/x-www-form-urlencoded',Origin:'null','Sec-Fetch-Site':'same-origin','Sec-Fetch-Mode':'navigate'}
-export function postForm(url,headers=formHeaders){
+export function postForm(url,headers=formHeaders,body=''){
  return new Promise((resolve,reject)=>{
   const transport=url.protocol==='https:'?https:http
   const request=transport.request(url,{method:'POST',headers,signal:AbortSignal.timeout(18000)},res=>{
@@ -17,6 +17,6 @@ export function postForm(url,headers=formHeaders){
    })
   })
   request.on('error',reject)
-  request.end('')
+  request.end(body)
  })
 }

@@ -1,4 +1,6 @@
 'use client'
+import {NearbyDialog,NearbyBar,useDistances,DistanceBadge} from './Nearby'
+import {distanceOrder,inRange,type SearchArea} from './distance'
 import {matchesPlace} from './places'
 import {FilterLocation} from './MapPicker'
 import {HyperTransition} from './HyperTransition'
@@ -9,7 +11,7 @@ import {QuickPhotos} from './Photos'
 import {useLanguage,LanguagePicker} from './language'
 import type {Translate} from './translations'
 import {useCallback,useEffect,useRef,useState} from 'react'
-import {Search,Plus,Bell,Heart,Gavel,X,SlidersHorizontal,Radio,LayoutGrid,Store,UserRound,CircleHelp,Clock3,Volume2,VolumeX,Tag,ChevronRight,Compass,Info,RefreshCw,Wallet,Link2} from 'lucide-react'
+import {Navigation,Search,Plus,Bell,Heart,Gavel,X,SlidersHorizontal,Radio,LayoutGrid,Store,UserRound,CircleHelp,Clock3,Volume2,VolumeX,Tag,ChevronRight,Compass,Info,RefreshCw,Wallet,Link2} from 'lucide-react'
 import {categories,conditions,live,filterPrice,type Feed,type Lot} from './models'
 import {Logo,Modal,Select,Spinner,status,photo,type Action} from './ui'
 import Sell from './Sell'
@@ -61,6 +63,8 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
  const [query,search]=useState('')
  const [filters,apply]=useState(empty)
  useEffect(()=>{apply(prev=>({...prev,min:'',max:''}))},[currency])
+ const [zone,setZone]=useState<SearchArea|null>(null)
+ const [pickArea,pick]=useState(false)
  const [sort,sortBy]=useState(sortOptions[0])
  const [view,changeView]=useState('All')
  const [error,fail]=useState('')
@@ -143,7 +147,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
      if(!r.ok)throw new Error(value.error||'Please try again.')
      if(!(data instanceof FormData)&&data.action==='message')chatCue('sent')
      if(success)notify(success)
-     if(value.id){detail(value.id);setPage('My listings');apply(empty);search('');changeView('All');window.scrollTo(0,0)}
+     if(value.id){clearNearby();detail(value.id);setPage('My listings');apply(empty);search('');changeView('All');window.scrollTo(0,0)}
      await fetchFeed(value.id||targetId)
      return true
    }catch(err){
@@ -153,10 +157,18 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
    }finally{lock(false);sending.current=false}
  }
  const explore=page==='Explore'
- const head=explore&&!query&&!filters.category&&!filters.condition&&!filters.min&&!filters.max&&!filters.location&&!filters.shipping
+ const near=explore?zone:null
+ const {distances,loading:measuring}=useDistances(near,lots,feed?.now??0)
+ const clearNearby=()=>{setZone(null);show(12);if(sort==='Nearest first')sortBy(sortOptions[0])}
+ function startNearby(value:SearchArea){
+  setZone(value);sortBy('Nearest first');pick(false);show(12)
+  if(!explore){setPage('Explore');search('');apply(empty)}else apply(prev=>({...prev,location:''}))
+  window.scrollTo(0,0)
+ }
+ const head=explore&&!near&&!query&&!filters.category&&!filters.condition&&!filters.min&&!filters.max&&!filters.location&&!filters.shipping
  function go(p:Page){
    if(p!=='Explore'&&feed&&!mine){open('login');return}
-   open('');setPage(p);apply(empty);search('');changeView('All');show(12);window.scrollTo(0,0)
+   clearNearby();open('');setPage(p);apply(empty);search('');changeView('All');show(12);window.scrollTo(0,0)
  }
  function category(c:string){
   open('');apply({...empty,category:c});search('');setPage('Explore');show(12)
@@ -168,6 +180,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
    const active=live(l,now)
    if(explore?!active:page==='My bids'?!l.myBid:page==='Watchlist'?!l.saved:l.seller!==me)return false
    if(!explore&&((view==='Live'&&!active)||(view==='Ended'&&active)||(view==='Won'&&status(l,me,now)!=='Won'))) return false
+   if(near&&!inRange(distances.get(l.id),near.radius))return false
    if(filters.shipping&&filters.shipping!==l.delivery)return false
    const converted=exchange(filterPrice(l,me,now),l.currency)
    if((filters.min||filters.max)&&converted===null)return false
@@ -177,6 +190,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
  }).sort((a,b)=>{
    const difference=Number(live(b,now))-Number(live(a,now))
    if(difference)return difference
+   if(near&&sort==='Nearest first')return distanceOrder(distances.get(a.id),distances.get(b.id))||a.ends-b.ends
    if(sort===sortOptions[1])return b.created-a.created
    if(sort===sortOptions[2]||sort===sortOptions[3]){
      const x=exchange(a.top??a.opening,a.currency),y=exchange(b.top??b.opening,b.currency)
@@ -188,7 +202,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
  })
  const initials=feed?.name?.includes('@')?feed.name[0].toUpperCase():feed?.name.trim().split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0]).join('').toUpperCase()
  const filterActive=!!(activeFilters.length||query)
- const sectionTitle=explore?(query?'Search results':filters.category||'Live auctions'):page
+ const sectionTitle=near?'Nearby':explore?(query?'Search results':filters.category||'Live auctions'):page
  const loginLink=id?signIn+'?auction='+encodeURIComponent(id):signIn
  const inbox=feed?.inbox||[]
  const [stream,setStream]=useState<'recent'|'ending'>('recent')
@@ -214,9 +228,12 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
   </div></header>
   <main className="wrap" key={page}>
    <div className="activity-dock">
+    <button className="near-entry" aria-pressed={!!near} aria-haspopup="dialog" onClick={()=>pick(true)}><Navigation size={17}/>{t('Nearby')}</button>
     <button onClick={()=>go('My bids')}><Gavel size={17}/>{t('My bids')}<em>{lots.filter(l=>!!l.myBid).length}</em></button>
     <button onClick={()=>go('My listings')}><Store size={17}/>{t('My listings')}<em>{lots.filter(l=>l.seller===me).length}</em></button>
    </div>
+   {pickArea&&<NearbyDialog initial={zone} save={startNearby} close={()=>pick(false)}/>}
+   {near&&<NearbyBar zone={near} change={radius=>{setZone({...near,radius});show(12)}} edit={()=>pick(true)} clear={clearNearby}/>}
    {head&&<>
     {activeLots.length>0&&<section className="live-strip">
       <div className="live-switch"><Radio size={18}/>{(['recent','ending'] as const).map(mode=><button key={mode} aria-pressed={stream===mode} onClick={()=>setStream(mode)}>{t(mode==='recent'?'Latest bids':'Ending soon')}</button>)}</div>
@@ -239,15 +256,15 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
    <section ref={section} key={head?'live':page+filters.category+(query?'search':'')} className={'auctions'+(head?'':' separate')}>
     {!head&&<div className="crumbs"><button onClick={()=>go('Explore')}>{t('Explore')}</button><ChevronRight size={15}/>{t(sectionTitle)}</div>}
     <div className="section-title list-title">
-     <h2>{explore&&!query&&!filters.category&&<Radio className="broadcast" size={26}/>}{t(sectionTitle)}{!head&&<small>{filtered.length}</small>}</h2>
+     <h2>{explore&&!near&&!query&&!filters.category&&<Radio className="broadcast" size={26}/>}{t(sectionTitle)}{!head&&<small>{filtered.length}</small>}</h2>
      <div className="controls">{explore&&<button className="btn outline budget" aria-pressed={filters.max===String(scale)&&!filters.min} onClick={()=>{show(12);apply({...filters,min:'',max:filters.max===String(scale)&&!filters.min?'':String(scale)});window.scrollTo(0,0)}}><Wallet/>{t('{0} & under',money(scale))}</button>}<button className="btn outline" onClick={()=>open('filter')}><SlidersHorizontal/>{t('Filters')}{activeFilters.length>0?' ('+activeFilters.length+')':''}</button>
-      <Select value={sort} aria-label={t('Sort auctions')} onChange={e=>{sortBy(e.target.value)}}>{sortOptions.map(s=><option key={s} value={s}>{t(s)}</option>)}</Select></div>
+      <Select value={sort} aria-label={t('Sort auctions')} onChange={e=>{sortBy(e.target.value)}}>{near&&<option value="Nearest first">{t('Nearest first')}</option>}{sortOptions.map(s=><option key={s} value={s}>{t(s)}</option>)}</Select></div>
     </div>
     {!explore&&<div className="tabs">{(page==='My bids'?['All','Live','Won','Ended']:['All','Live','Ended']).map(tab=><button key={tab} className={view===tab?'on':''} onClick={()=>{changeView(tab)}}>{t(tab)}</button>)}</div>}
     {filterActive&&<div className="tokens">{activeFilters.map(([k,v])=><button key={k} onClick={()=>apply({...filters,[k]:''})}>{k==='min'?t('From {0}',money(+v)):k==='max'?t('Up to {0}',money(+v)):k==='location'?v:t(v)}<X size={15}/></button>)}{query&&<button onClick={()=>search('')}>“{query}”<X size={15}/></button>}<button className="text" onClick={()=>{apply(empty);search('')}}>{t('Clear all')}</button></div>}
     {lots.some(l=>currency!==l.currency&&exchange(1,l.currency)===null)&&<p className="notice"><Info/>{t('Some rates are unavailable. Budget filters exclude unconverted items.')}</p>}
     {offline&&<div className="notice" role="alert"><Info/>{t('Live updates paused. Check your connection.')}<button className="text" onClick={()=>fetchFeed(targetId)}><RefreshCw size={16}/>{t('Retry')}</button></div>}
-    {!feed?<div className="empty">{!offline&&<Spinner/>}</div>:filtered.length?<div className="grid" key={view+sort}>
+    {(!feed||(measuring&&!filtered.length))?<div className="empty">{!offline&&<Spinner/>}</div>:filtered.length?<div className="grid" key={view+sort}>
      {filtered.slice(0,visible).map(l=>{
        const st=status(l,me,now)
        return <article key={l.id}>
@@ -257,7 +274,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
          <button disabled={busy} aria-label={t(l.saved?'Unwatch {0}':'Watch {0}',l.title)} className={'icon fav'+(l.saved?' liked':'')} onClick={()=>act({id:l.id,action:'watch',save:!l.saved},l.saved?'Removed from watchlist':'Added to watchlist')}><Heart fill={l.saved?'currentColor':'none'}/></button>
         </div>
         <button className="card" aria-haspopup="dialog" onClick={()=>detail(l.id)}>
-         <div className="card-info"><small>{t(l.condition)} · {l.location}</small><div className="card-name"><h3>{l.title}</h3><ChevronRight size={16}/></div>
+         <div className="card-info"><DistanceBadge distance={distances.get(l.id)}/><small>{t(l.condition)} · {l.location}</small><div className="card-name"><h3>{l.title}</h3><ChevronRight size={16}/></div>
          <div className="card-price"><b key={l.top}>{money(l.top??l.opening,l.currency)}</b><span>{l.count?t(l.count===1?'{0} bid':'{0} bids',l.count):t('Starting price')}</span></div>
          {currency!==l.currency&&<small className="estimate">{estimate(l.top??l.opening,l.currency)}</small>}
          {l.delivery==='International shipping'&&<small className="ships">{t(l.delivery)}</small>}
@@ -266,6 +283,13 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
         </button>
        </article>
      })}
+    </div>:near?<div className="empty near-empty">
+      <span className="empty-icon"><Navigation/></span>
+      <h3>{t('No matching auctions nearby')}</h3>
+      <p>{t('Try a wider radius or change your location. Items without a known location are excluded.')}</p>
+      <div>{!!near.radius&&<button className="btn primary" onClick={()=>{setZone({...near,radius:0});show(12)}}>{t('Any distance')}</button>}
+       {filterActive&&<button className="btn outline" onClick={()=>{apply(empty);search('')}}>{t('Clear filters')}</button>}
+       <button className="btn outline" onClick={clearNearby}>{t('Exit Nearby')}</button></div>
     </div>:<div className="empty">
       <span className="empty-icon">{filterActive?<Search/>:page==='Watchlist'?<Heart/>:<Gavel/>}</span>
       <h3>{t(filterActive?'No matching auctions':explore?'No live auctions yet':view!=='All'?'No auctions here yet':page==='My bids'?'No bids yet':page==='My listings'?'You haven’t listed an item yet':'Your watchlist is empty')}</h3>
@@ -280,7 +304,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
     {error&&<p role="alert" className="error alert">{t(error)}</p>}
     {toast&&<div className="toast" role="status">{t(toast)}</div>}
     {panel==='sell'&&<Sell category={filters.category} act={act} busy={busy}/>}
-    {panel==='detail'&&(activeLot?<LotDetail key={id} onChat={peer=>selectThread({lot:id,peer})} login={mine?undefined:()=>open('login')} data={activeLot} me={me} now={now} serverTime={feed?.now||0} act={act} busy={busy} notify={notify}/>:<div className="empty">{offline?t('Unable to load this auction.'):!feed||loadedId!==id?<Spinner/>:t('This auction is unavailable.')}</div>)}
+    {panel==='detail'&&(activeLot?<LotDetail key={id} distance={distances.get(id)} onChat={peer=>selectThread({lot:id,peer})} login={mine?undefined:()=>open('login')} data={activeLot} me={me} now={now} serverTime={feed?.now||0} act={act} busy={busy} notify={notify}/>:<div className="empty">{offline?t('Unable to load this auction.'):!feed||loadedId!==id?<Spinner/>:t('This auction is unavailable.')}</div>)}
     {panel==='login'&&<div className="pad"><p>{t('Bid, ask a seller, or start an auction.')}</p><a href={loginLink} target="_top" className="btn primary block">{t('Sign in')}</a></div>}
     {panel==='guide'&&<Guide hasLots={!!count} proceed={()=>{if(count){open('');section.current?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}else open('sell')}}/>}
     {panel==='account'&&<div className="pad account">
@@ -297,6 +321,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
      e.preventDefault()
      const f=Object.fromEntries(new FormData(e.currentTarget)) as typeof empty
      if(f.min&&f.max&&Number(f.min)>Number(f.max)){fail('Minimum price must not exceed maximum price.');return}
+     if(f.location)clearNearby()
      apply(f);show(12);open('');window.scrollTo(0,0)
     }}>
      <label>{t('Category')}<Select name="category" defaultValue={filters.category}><option value="">{t('All categories')}</option>{categories.map(c=><option key={c} value={c}>{t(c)}</option>)}</Select></label>

@@ -116,6 +116,36 @@ try{
  await send('/api/location',pin,401)
  await send('/api/location',pin,403,{'Sec-Fetch-Site':'cross-site'})
  await send('/api/market',null,401)
+ assert.match(signedOut,/<form[^>]*action="\/auth\/start"[^>]*method="post"/i)
+ const start=new URL('/auth/start',site)
+ const mobile={...formHeaders,'User-Agent':'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 [FBAN/MessengerForiOS;]'}
+ for(const bad of [{Origin:'https://other.invalid'},{'Sec-Fetch-Site':'cross-site'},{'Sec-Fetch-Mode':'cors'}]){
+  assert.equal((await postForm(start,{...mobile,...bad},'provider=facebook')).status,403)
+ }
+ assert.equal((await postForm(start,mobile,'provider=x')).status,400)
+ for(const provider of ['facebook','google','github']){
+  const id=randomUUID()
+  const r=await postForm(start,provider==='facebook'?mobile:{...mobile,Origin:site},'provider='+provider+'&auction='+id)
+  assert.equal(r.status,303)
+  const auth=new URL(r.headers.get('location'))
+  assert.equal(auth.origin+auth.pathname,service+'/auth/v1/authorize')
+  assert.equal(auth.searchParams.get('provider'),provider)
+  assert.equal(auth.searchParams.get('redirect_to'),site+'/auth/callback')
+  assert.ok(auth.searchParams.get('code_challenge'))
+  assert.ok(r.headers.getSetCookie().some(c=>c.includes('code-verifier=')&&c.includes('HttpOnly')))
+  assert.ok(r.headers.getSetCookie().some(c=>c.startsWith('bidly-flow=login.'+id)))
+  for(const line of r.headers.getSetCookie()){
+   const pair=line.split(';')[0],at=pair.indexOf('=')
+   jar.set(pair.slice(0,at),pair.slice(at+1))
+  }
+  const back=await send('/auth/callback?code=mobile-test',null,303)
+  assert.equal(back.origin+back.pathname,site+'/login')
+  assert.equal(back.searchParams.get('auction'),id)
+  assert.equal(back.searchParams.has('failed'),false)
+  assert.ok(callback.code_verifier)
+  assert.equal(jar.has('bidly-flow'),false)
+  jar.clear()
+ }
  await post('oauth',{provider:'unknown'},400)
  await post('link',{provider:'github'},401)
  assert.equal((await send('/account/connections',null,307)).pathname,'/login')

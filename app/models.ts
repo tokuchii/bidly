@@ -5,7 +5,7 @@ export const durations = [[5,"5 minutes"],[30,"30 minutes"],[60,"1 hour"],[180,"
 export const maxBid = 999999999
 export type Lot = {
  id:string; seller:number; title:string; category:string; condition:string; description:string;
- location:string; delivery:string; currency:string; shippingTerms:string; opening:number; step:number; created:number; ends:number;
+ area?:import('./distance').Area|null; location:string; delivery:string; currency:string; shippingTerms:string; opening:number; step:number; created:number; ends:number;
  photos:string[]; cancelled:number|null; received:number|null; handed:number|null;
  top:number|null; leader:number|null; count:number; bidAt:number|null; myBid:number|null;
  saved:number; lastMessage:number|null;

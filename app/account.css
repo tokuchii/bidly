@@ -17,7 +17,7 @@
 .auth-mark{display:grid;place-items:center;height:48px;width:48px;background:linear-gradient(135deg,#f3eaff,#e3e9ff);color:var(--violet);border-radius:17px;margin-bottom:18px}
 .auth-providers{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:26px}
 .auth-providers button{display:flex;justify-content:center;align-items:center;gap:10px;font-size:.94rem;font-weight:620;min-width:0;min-height:46px;background:white;border:1px solid #dcdde9;border-radius:15px;box-shadow:0 2px 4px #50496609}
-.auth-providers button:last-child:nth-child(odd){grid-column:1/-1}
+.auth-providers button:last-child:nth-of-type(odd){grid-column:1/-1}
 .auth-providers img{width:19px;height:19px;flex:none}
 .auth-providers button:disabled{opacity:.73;cursor:not-allowed;box-shadow:none}
 .auth-providers button:hover:not(:disabled){background:#f7f5ff;border-color:#bcb1ed;box-shadow:0 4px 15px #6037e711}

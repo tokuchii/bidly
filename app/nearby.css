@@ -1,0 +1,66 @@
+/* One focus point for tapping, dragging, or positioning the map beneath a finger. */
+.pin-view{position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:7px}
+.pin-view button,.pin-here,.pin-coords{background:#fffffff5;color:#392365;border-radius:13px;box-shadow:0 3px 15px #24114726}
+.pin-view button{width:42px;height:42px;display:grid;place-items:center}
+.pin-map .pin-zoom button{width:42px;height:42px}
+.pin-map button:hover,.pin-map button:focus-visible{color:#5124d2;background:#f3edff}
+.pin-map .pin-cross{pointer-events:none;position:absolute;left:50%;top:50%;width:28px;height:28px;transform:translate(-50%,-50%);color:#5620d6;filter:drop-shadow(0 0 2px white) drop-shadow(0 0 1px white)}
+.pin-here{position:absolute;display:flex;align-items:center;gap:6px;left:50%;bottom:29px;transform:translateX(-50%);font-size:.87rem;font-weight:680;min-height:40px;color:#fff;background:#5c30d9;padding:7px 14px;border-radius:22px;white-space:nowrap}
+.pin-coords{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:5px 9px;font-size:.72rem;line-height:1.3;font-weight:600;font-variant-numeric:tabular-nums;max-width:calc(100% - 117px);text-align:center;pointer-events:none}
+.pin-map .leaflet-control-scale-line{font-size:11px;border-color:#493866;color:#372267;background:#ffffffc7}
+.pin-map .leaflet-control-scale{margin-bottom:6px}
+.pin-map.enlarged{height:60dvh;flex:none}
+dialog.pin-dialog:has(.enlarged){width:min(97vw,1180px)}
+.pin-scroll:has(.enlarged){display:block;padding:10px}
+.pin-scroll:has(.enlarged) .pin-right,.pin-scroll:has(.enlarged) .pin-tools,.pin-scroll:has(.enlarged) .radii,.near-dialog .pin-scroll:has(.enlarged)>small{display:none}
+.pin-dialog .pin-scroll .pin-map.enlarged{height:calc(92dvh - 150px);min-height:260px}
+.pin-scroll:has(.enlarged) .pin-hint{padding:7px 4px 0}
+.pin-shell:has(.enlarged) .pin-foot{display:none}
+.pin-dialog .pin-map{min-height:280px}
+.pin-dialog .pin-map-error{z-index:1}
+/* Nearby search */
+.activity-dock .near-entry{background:#f2edff;color:#572cc6;border-color:#d8ccff}
+.activity-dock .near-entry[aria-pressed=true]{color:#fff;background:linear-gradient(130deg,#8255f4,#5423cf);box-shadow:0 4px 16px #5828e431}
+.near-strip{background:linear-gradient(125deg,#f1ebffe8,#ffffffdb 58%,#ebf6ffdd);margin:19px auto 0;padding:18px 20px;border:1px solid #fff;border-radius:23px;box-shadow:var(--edge),0 6px 25px #3b237310;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.near-strip>div:first-child{display:flex;align-items:center;gap:13px;min-width:0}
+.near-strip b{display:block;overflow-wrap:anywhere;line-height:1.28}
+.near-strip small,.near-dialog .pin-scroll>small{font-size:.83rem;color:#625676;margin-top:3px}
+.near-strip .text{font-size:.85rem;line-height:1.25;min-height:42px;padding:3px 6px}
+.near-strip .icon{background:#fff;color:#503884;box-shadow:var(--edge)}
+.near-icon{width:43px;height:43px;display:grid;place-items:center;border-radius:16px;flex:none;color:#622de0;background:white;box-shadow:0 4px 15px #44277012}
+.radii{display:flex;flex-wrap:wrap;gap:6px}
+.radii button{min-height:40px;padding:8px 13px;font-size:.85rem;font-weight:610;background:#fff;color:#453760;border:1px solid #ded8ef;border-radius:20px}
+.radii button:hover{border-color:#9b80ef}
+.radii button[aria-pressed=true]{background:#5b2bd6;color:white;border-color:transparent;box-shadow:0 4px 12px #632acc29}
+dialog.pin-dialog.near-dialog{width:min(96vw,580px)}
+.near-dialog .pin-scroll{display:block}
+.near-dialog .pin-map{height:clamp(262px,38dvh,370px)}
+.near-dialog .radii{margin:10px 0}
+.near-dialog .radii button{flex:1 0 auto}
+.near-dialog .pin-scroll>small{max-width:460px}
+.near-empty>div{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.near-empty p{max-width:36em;margin-inline:auto}
+.away{display:inline-flex;align-items:center;flex-wrap:wrap;gap:3px 5px;background:#edebff;color:#5030b4;font-size:.8rem;line-height:1.28;font-weight:680;border-radius:10px;margin:0 0 6px;max-width:100%;padding:5px 8px}
+.away svg{width:14px;height:14px}
+.away span{font-size:.92em;color:#5c5084;font-weight:550}
+label.near-permission{display:flex;align-items:flex-start;gap:11px;background:#f2efff;border:1px solid #e1d9fa;border-radius:14px;margin:12px 0 0;padding:12px;line-height:1.35;font-weight:650;font-size:.9rem;cursor:pointer}
+label.near-permission input[type=checkbox]{appearance:auto;margin:1px 0 0;width:19px;height:19px;min-height:0;flex:none;padding:0;accent-color:#6131d7}
+.near-permission small{margin-top:3px;font-size:.82rem;font-weight:450}
+@media(max-width:720px){
+ .near-strip{gap:12px;padding:13px;border-radius:20px}
+ .near-strip>div:first-child{gap:7px;width:100%}
+ .near-strip>div:first-child>div{flex:1}
+ .near-strip .text{max-width:28%}
+ .near-strip .near-icon{display:none}
+ .near-strip .radii,.near-dialog .radii{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+ .radii button{line-height:1.1;padding:7px 4px}
+ .near-dialog .pin-hint{padding-bottom:0}
+ .pin-dialog .pin-map{min-height:250px}
+ .pin-coords{font-size:.68rem;padding:4px}
+ .near-dialog .pin-foot .btn{white-space:normal;line-height:1.18}
+ .pin-map .leaflet-control-attribution{font-size:10px}
+ .away{font-size:.74rem;padding:4px 6px;gap:3px}
+}
+.pin-done{position:absolute;bottom:29px;right:10px;min-height:40px;border-radius:14px;padding:7px 12px;font-weight:650;font-size:.86rem;color:#5932b9;background:white;box-shadow:0 3px 12px #37296b29}
+.pin-map.enlarged .pin-here{left:10px;transform:none}
+.pin-map.enlarged .pin-map-error{bottom:78px}

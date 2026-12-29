@@ -11,6 +11,7 @@ import './inbox.css'
 import './account.css'
 import 'leaflet/dist/leaflet.css'
 import './location.css'
+import './nearby.css'
 export const metadata: Metadata = {
  title:'Bidly — Live Auctions',
  description:'Browse items, place bids or start your own auction.',
