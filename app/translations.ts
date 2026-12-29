@@ -14,6 +14,17 @@ export function preferredLanguage(saved:unknown,browserLocale:string):Language{
 
 // Keys double as English copy. Option values, server responses and member text stay canonical.
 export const catalog:Readonly<Record<string,readonly string[]>>={
+ "List view": ["Listahan", "Liste", "Lista", "Liste", "リスト表示", "列表视图"],
+ "Map view": ["Mapa", "Karte", "Mapa", "Carte", "地図表示", "地图视图"],
+ "Pins show approximate item locations.": ["Tinatayang lokasyon ng mga item ang ipinapakita ng mga pin.", "Die Markierungen zeigen ungefähre Artikelstandorte.", "Los marcadores indican la ubicación aproximada de los artículos.", "Les repères indiquent la position approximative des articles.", "ピンは商品の大まかな位置を示します。", "标记显示商品的大致位置。"],
+ "{0} items": ["{0} item", "{0} Artikel", "{0} artículos", "{0} articles", "商品 {0} 件", "{0} 件商品"],
+ "Search point": ["Simula ng sukat", "Suchpunkt", "Punto de búsqueda", "Point de recherche", "検索地点", "搜索中心"],
+ "Show all pins": ["Ipakita ang lahat ng pin", "Alle Markierungen zeigen", "Ver todos los marcadores", "Afficher tous les repères", "すべてのピンを表示", "显示全部标记"],
+ "Map unavailable.": ["Hindi maipakita ang mapa.", "Karte nicht verfügbar.", "Mapa no disponible.", "Carte indisponible.", "地図を表示できません。", "地图暂不可用。"],
+ "Auction preview": ["Silip sa subasta", "Auktionsvorschau", "Vista previa de la subasta", "Aperçu de l’enchère", "オークションのプレビュー", "拍卖预览"],
+ "Previous item": ["Nakaraang item", "Vorheriger Artikel", "Artículo anterior", "Article précédent", "前の商品", "上一件商品"],
+ "Next item": ["Susunod na item", "Nächster Artikel", "Siguiente artículo", "Article suivant", "次の商品", "下一件商品"],
+ "Tap a pin to preview an item.": ["Pindutin ang pin para makita ang item.", "Tippe auf eine Markierung für die Vorschau.", "Toca un marcador para ver el artículo.", "Touchez un repère pour voir l’article.", "ピンをタップすると商品が表示されます。", "点按标记预览商品。"],
  "Your exact pin and street stay off the listing.": ["Hindi makikita sa listing ang eksaktong pin at kalye mo.", "Dein genauer Standort und deine Straße bleiben privat.", "Tu ubicación exacta y tu calle no se publican en el anuncio.", "La position exacte et la rue restent masquées dans l’annonce.", "正確な位置と通りは出品情報に表示されません。", "商品信息不会显示精确位置和街道。"],
  "Nearest first": ["Pinakamalapit muna", "Geringste Entfernung", "Más cercanos primero", "Les plus proches", "近い順", "距离最近"],
  "Nearby": ["Malapit sa akin", "In der Nähe", "Cerca de mí", "À proximité", "近くを探す", "附近"],

@@ -1,4 +1,5 @@
 'use client'
+import {AuctionMap,NearbyViews} from './AuctionMap'
 import {NearbyDialog,NearbyBar,useDistances,DistanceBadge} from './Nearby'
 import {distanceOrder,inRange,type SearchArea} from './distance'
 import {matchesPlace} from './places'
@@ -64,6 +65,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
  const [filters,apply]=useState(empty)
  useEffect(()=>{apply(prev=>({...prev,min:'',max:''}))},[currency])
  const [zone,setZone]=useState<SearchArea|null>(null)
+ const [onMap,setMap]=useState(false)
  const [pickArea,pick]=useState(false)
  const [sort,sortBy]=useState(sortOptions[0])
  const [view,changeView]=useState('All')
@@ -158,8 +160,8 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
  }
  const explore=page==='Explore'
  const near=explore?zone:null
- const {distances,loading:measuring}=useDistances(near,lots,feed?.now??0)
- const clearNearby=()=>{setZone(null);show(12);if(sort==='Nearest first')sortBy(sortOptions[0])}
+ const {areas,distances,loading:measuring}=useDistances(near,lots,feed?.now??0)
+ const clearNearby=()=>{setMap(false);setZone(null);show(12);if(sort==='Nearest first')sortBy(sortOptions[0])}
  function startNearby(value:SearchArea){
   setZone(value);sortBy('Nearest first');pick(false);show(12)
   if(!explore){setPage('Explore');search('');apply(empty)}else apply(prev=>({...prev,location:''}))
@@ -264,7 +266,10 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
     {filterActive&&<div className="tokens">{activeFilters.map(([k,v])=><button key={k} onClick={()=>apply({...filters,[k]:''})}>{k==='min'?t('From {0}',money(+v)):k==='max'?t('Up to {0}',money(+v)):k==='location'?v:t(v)}<X size={15}/></button>)}{query&&<button onClick={()=>search('')}>“{query}”<X size={15}/></button>}<button className="text" onClick={()=>{apply(empty);search('')}}>{t('Clear all')}</button></div>}
     {lots.some(l=>currency!==l.currency&&exchange(1,l.currency)===null)&&<p className="notice"><Info/>{t('Some rates are unavailable. Budget filters exclude unconverted items.')}</p>}
     {offline&&<div className="notice" role="alert"><Info/>{t('Live updates paused. Check your connection.')}<button className="text" onClick={()=>fetchFeed(targetId)}><RefreshCw size={16}/>{t('Retry')}</button></div>}
-    {(!feed||(measuring&&!filtered.length))?<div className="empty">{!offline&&<Spinner/>}</div>:filtered.length?<div className="grid" key={view+sort}>
+    {near&&<NearbyViews map={onMap} change={setMap}/>}
+    {(!feed||(measuring&&!filtered.length))?<div className="empty">{!offline&&<Spinner/>}</div>:near&&onMap?
+      <AuctionMap zone={near} lots={filtered} areas={areas} distances={distances} now={now} detail={detail} list={()=>setMap(false)}/>:
+     filtered.length?<div className="grid" key={view+sort}>
      {filtered.slice(0,visible).map(l=>{
        const st=status(l,me,now)
        return <article key={l.id}>
@@ -296,7 +301,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
       <p>{t(filterActive?'Try a different search or clear your filters.':explore?'Have something to sell? Start the first auction.':page==='Watchlist'?'Tap the heart on an item to keep track of it here.':page==='My bids'?'Track your bids and wins here.':'Your auctions will appear here.')}</p>
       {filterActive?<button className="btn outline" onClick={()=>{apply(empty);search('')}}>{t('Clear filters')}</button>:explore||page==='My listings'?<button className="btn primary" onClick={()=>open('sell')}><Plus/>{t('Sell an item')}</button>:<button className="btn outline" onClick={()=>go('Explore')}>{t('Explore auctions')}</button>}
     </div>}
-    {visible<filtered.length&&<button className="btn outline more" onClick={()=>show(visible+12)}>{t('Show more')}</button>}
+    {!(near&&onMap)&&visible<filtered.length&&<button className="btn outline more" onClick={()=>show(visible+12)}>{t('Show more')}</button>}
    </section>
   </main>
   <footer className="wrap"><span>{t('Bidly · {0}',currency)}</span><a href="/privacy">{t('Privacy policy')}</a><a href="/data-deletion">{t('Data deletion')}</a><a href="https://www.geonames.org/" rel="noreferrer" target="_blank">{t('Places by GeoNames')}</a><a href="https://frankfurter.dev/" target="_blank" rel="noreferrer">Frankfurter ↗ {range}</a><a href="https://elevenlabs.io/sound-effects" target="_blank" rel="noopener noreferrer">{t('Sounds by ElevenLabs')}</a><button onClick={()=>open('guide')}><CircleHelp size={16}/>{t('How it works')}</button></footer>

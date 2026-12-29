@@ -44,15 +44,16 @@ export function useDistances(origin:SearchArea|null,lots:Lot[],asOf:number){
   })).then(entries=>{if(active)remember(prev=>({...prev,...Object.fromEntries(entries)}))})
   return ()=>{active=false}
  },[missing])
- const distances=useMemo(()=>{
+ const {areas,distances}=useMemo(()=>{
+  const areas=new Map<string,Area>()
   const measured=new Map<string,Distance>()
   if(origin)for(const l of lots){
    const area=l.area??(Object.hasOwn(known,l.location)?known[l.location]:null)
-   if(area)measured.set(l.id,distanceFrom(origin.point,area))
+   if(area){areas.set(l.id,area);measured.set(l.id,distanceFrom(origin.point,area))}
   }
-  return measured
+  return {areas,distances:measured}
  },[origin,lots,known])
- return {distances,loading:missing!=='[]'}
+ return {areas,distances,loading:missing!=='[]'}
 }
 export function DistanceBadge({distance}:{distance?:Distance}){
  const {t,language}=useLanguage()

@@ -1,11 +1,12 @@
 'use client'
-import {Camera,Globe2,Gavel,MessageCircle,Search} from 'lucide-react'
+import {MapIcon,Camera,Globe2,Gavel,MessageCircle,Search} from 'lucide-react'
 import {useLanguage} from './language'
 
 export default function Guide({hasLots,proceed}:{hasLots:boolean;proceed:()=>void}){
  const {language,t}=useLanguage()
  const steps=[
    [Search,t('Pick an item'),t('Check the photos, condition, location and delivery options. Tap the heart to save it to your Watchlist.')],
+   [MapIcon,t('Nearby')+' · '+t('Map view'),t('Tap a pin to preview an item.')+' '+t('Pins show approximate item locations.')],
    [Gavel,t('Review your bid'),t('If the highest bid is ₱450 and the minimum increase is ₱50, you can bid ₱500 or more. Check the amount before confirming. Bids can’t be withdrawn.')],
    [Globe2,t('International shipping'),t('Conversions are estimates. Bid and pay in the currency of the listing.')+' '+t('Check destinations, delivery costs and returns before bidding.')],
    [MessageCircle,t('If you win'),t('The highest bid accepted before the deadline wins. Open the item in My bids to chat privately with the seller and arrange payment and delivery. Bidly doesn’t hold funds.')],
