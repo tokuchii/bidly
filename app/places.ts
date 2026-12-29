@@ -6,6 +6,11 @@ export function placeBucket(key:string){
  return /^[a-z]/.test(key)?key[0]:'world'
 }
 export function matchesPlace(label:string,filter:string){
+ if(!filter.trim())return true
+ // Existing city suggestions include a region. Map listings publish only the
+ // city and country, so accept the same named place without the region.
+ const parts=filter.split(', ')
+ if(parts.length>2&&label.split(', ').length===2&&placeKey(label)===placeKey(parts[0]+' '+parts.at(-1)))return true
  const text=placeKey(label)
  return placeKey(filter).split(' ').every(part=>text.includes(part))
 }

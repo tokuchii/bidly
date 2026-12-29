@@ -1,6 +1,6 @@
 'use client'
 import {matchesPlace} from './places'
-import {LocationPicker} from './LocationPicker'
+import {FilterLocation} from './MapPicker'
 import {HyperTransition} from './HyperTransition'
 import ChatBubble,{type Thread} from './ChatBubble'
 import type {Relay} from './typing'
@@ -301,7 +301,7 @@ export default function Marketplace({initialId,signIn,relay}:{relay?:Relay;initi
     }}>
      <label>{t('Category')}<Select name="category" defaultValue={filters.category}><option value="">{t('All categories')}</option>{categories.map(c=><option key={c} value={c}>{t(c)}</option>)}</Select></label>
      <label>{t('Condition')}<Select name="condition" defaultValue={filters.condition}><option value="">{t('Any condition')}</option>{conditions.map(c=><option key={c} value={c}>{t(c)}</option>)}</Select></label>
-     <LocationPicker initial={filters.location} existing={lots.map(l=>l.location)}/>
+     <FilterLocation initial={filters.location} existing={lots.map(l=>l.location)}/>
      <label>{t('Delivery')}<Select name="shipping" defaultValue={filters.shipping}><option value="">{t('All options')}</option>
        <option value="International shipping">{t('International shipping')}</option>
        <option value="Shipping only">{t('Shipping only')}</option><option value="Meetup only">{t('Meetup only')}</option><option value="Meetup or shipping">{t('Meetup or shipping')}</option>

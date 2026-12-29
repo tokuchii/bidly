@@ -10,6 +10,9 @@ export default function PrivacyPage(){
   <h2>Auctions and shared links</h2>
   <p>We store listing details, photos, the location you select, bids, saved items and handover status to run auctions. Members can see listings and bid activity with numeric member IDs. Anyone with a shared auction link can view the cover image, item summary, price and timing. Avoid personal details in listing text and photos.</p>
   <p>Buyers and sellers arrange delivery and payment directly. Bidly does not process those payments. Information you send to another person may be saved by them.</p>
+  <h2>Map and address lookup</h2>
+  <p>Opening the map requests map tiles from OpenStreetMap, which can see your IP address and the area you view. Your browser asks for location access only when you choose “Use my location”. You can place the pin yourself or enter the city and country without GPS.</p>
+  <p>When you drop or move a pin or use your device location, Bidly sends the rounded coordinates to Photon, operated by komoot, to suggest an address. You can correct the suggestion. Only the city and country from the picker are used in an auction or filter. We do not save the pin, street, district or postal code to the listing. Searching for a city uses local GeoNames place data.</p>
   <h2>Conversations and devices</h2>
   <p>Your browser encrypts messages and tracking details for the participants. Bidly stores encrypted contents, public device keys, participant and auction IDs, timestamps, blocks and read status. Temporary encrypted typing signals help the other participant see when you are writing.</p>
   <p>Cookies maintain your sign-in. Browser storage holds preferences, chat keys and activity settings. Clearing site data may permanently remove access to older messages on that device.</p>

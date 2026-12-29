@@ -18,6 +18,14 @@ const server=createServer(async(req,res)=>{
  for await(const chunk of req)parts.push(chunk)
  const input=parts.length?JSON.parse(Buffer.concat(parts)):null
  const respond=(data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data))}
+ if(url.pathname==='/reverse'){
+  assert.equal(req.headers.authorization,undefined)
+  assert.equal(req.headers.cookie,undefined)
+  assert.equal(url.searchParams.get('lat'),'14.5995')
+  assert.equal(url.searchParams.get('lon'),'120.9842')
+  assert.equal(url.searchParams.get('limit'),'1')
+  return respond({features:[{properties:{city:'Manila',state:'Metro Manila',country:'Philippines',street:'Quezon Boulevard',postcode:'1001',district:'Quiapo'}}]})
+ }
  if(url.pathname==='/auth/v1/settings')return respond({external:{email:true,google:true,github:true,facebook:true,twitter:true,x:true},disable_signup:false})
  if(url.pathname==='/auth/v1/authorize'){
   const provider=url.searchParams.get('provider')
@@ -74,7 +82,7 @@ const server=createServer(async(req,res)=>{
 })
 server.listen(54381,'127.0.0.1')
 await once(server,'listening')
-const proc=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p','3431'],{stdio:'inherit',env:{...process.env,SITE_URL:site,SUPABASE_URL:service,BIDLY_GATE_KEY:randomBytes(40).toString('hex'),SUPABASE_PUBLISHABLE_KEY:'local-testing-only'}})
+const proc=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p','3431'],{stdio:'inherit',env:{...process.env,SITE_URL:site,SUPABASE_URL:service,BIDLY_GEOCODER_URL:service,BIDLY_GATE_KEY:randomBytes(40).toString('hex'),SUPABASE_PUBLISHABLE_KEY:'local-testing-only'}})
 const jar=new Map()
 async function send(path,body=null,expected=200,custom={}){
  const Cookie=[...jar].map(([key,value])=>key+'='+value).join('; ')
@@ -102,6 +110,11 @@ try{
  for(const path of ['/privacy','/data-deletion'])assert.ok(signedOut.includes('href="'+path+'"'))
  const manila=await send('/places/m.json')
  assert.ok(manila.includes('Manila, Metro Manila, Philippines'))
+ assert.equal((await send('/places/centers-m.json'))['Manila, Metro Manila, Philippines'].length,2)
+ assert.ok((await send('/places/grid-10-30.json')).some(row=>row[2]==='Manila, Metro Manila, Philippines'))
+ const pin={lat:14.59951,lng:120.98421}
+ await send('/api/location',pin,401)
+ await send('/api/location',pin,403,{'Sec-Fetch-Site':'cross-site'})
  await send('/api/market',null,401)
  await post('oauth',{provider:'unknown'},400)
  await post('link',{provider:'github'},401)
@@ -135,6 +148,8 @@ try{
  await post('device',{owner:randomUUID(),pub:pair.pub},401)
  await post('device',{owner:user.id,pub:'bad'},400)
  assert.equal((await post('device',{owner:user.id,pub:pair.pub})).me,1)
+ await send('/api/location',{lat:14,lng:199},400)
+ assert.deepEqual((await send('/api/location',pin)).address,{city:'Manila',region:'Metro Manila',country:'Philippines',district:'Quiapo',street:'Quezon Boulevard',postal:'1001'})
  assert.equal((await send('/login?unlock=1&auction='+auction,null,307)).searchParams.get('auction'),auction)
  assert.equal((await send('/api/market')).name,username)
  assert.equal((await send(dst.pathname+dst.search,null,307)).searchParams.get('auction'),auction)

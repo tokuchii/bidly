@@ -1,9 +1,10 @@
 'use client'
-import {LocationPicker} from './LocationPicker'
+import {MapPicker} from './MapPicker'
+import {displayPlace,type PinChoice} from './geography'
 import {Photos,usePhotoViewer} from './Photos'
 import {CurrencyOptions,useLanguage} from './language'
 import {useState,useEffect,useRef} from 'react'
-import { Camera, Star, X, Info, Gavel } from 'lucide-react'
+import { Camera, Star, X, Info, Gavel, MapPin, ChevronRight } from 'lucide-react'
 import {categories,conditions,deliveries,durations,maxBid} from './models'
 import {Select,Spinner,type Action} from './ui'
 
@@ -32,6 +33,8 @@ export default function Sell({act,busy,category}:{act:Action;busy:boolean;catego
  const [code,setCode]=useState(currency)
  const [delivery,ship]=useState(deliveries[0])
  const [photos,set]=useState<Preview[]>([])
+ const [location,setLocation]=useState<PinChoice|null>(null)
+ const [pin,setPin]=useState(false)
  const [warning,warn]=useState('')
  const [working,work]=useState(false)
  const [review,setReview]=useState<FormData|null>(null)
@@ -54,6 +57,7 @@ export default function Sell({act,busy,category}:{act:Action;busy:boolean;catego
   <form ref={form} hidden={!!review} onSubmit={e=>{
    e.preventDefault()
    if(!photos.length){warn('Add at least one photo of the item.');scroll();return}
+   if(!location){setPin(true);return}
    const data=new FormData(e.currentTarget)
    photos.forEach((p,i)=>data.append('photo',p.file,'item-'+i+'.jpg'))
    setReview(data);scroll()
@@ -72,7 +76,13 @@ export default function Sell({act,busy,category}:{act:Action;busy:boolean;catego
    </div>
    <label>{t('Description')}<textarea required name="description" rows={3} minLength={10} maxLength={2000} placeholder={t('Describe the item, any flaws, and what’s included.')}/></label>
    <div className="split">
-    <LocationPicker required/>
+    <div className="pin-field">
+     <label htmlFor="item-location">{t('Location')}</label>
+     <button type="button" id="item-location" className="pin-trigger" aria-haspopup="dialog" onClick={()=>setPin(true)}>
+      <MapPin size={18}/><span dir="auto">{location?displayPlace(location.address):t('Choose on map')}</span><ChevronRight size={16}/>
+     </button>
+     <input type="hidden" name="location" value={location?displayPlace(location.address):''}/>
+    </div>
     <label>{t('Delivery')}<Select name="delivery" value={delivery} onChange={e=>ship(e.target.value)}>{deliveries.map(x=><option key={x} value={x}>{t(x)}</option>)}</Select></label>
    </div>
    {delivery==='International shipping'&&<label>{t('Shipping terms')}<textarea name="shippingTerms" required minLength={10} maxLength={500} rows={3} placeholder={t('Destinations, shipping fees, timing and returns')}/></label>}
@@ -85,6 +95,7 @@ export default function Sell({act,busy,category}:{act:Action;busy:boolean;catego
    <label>{t('Auction duration')}<Select name="duration" defaultValue="1440">{durations.map(([v,l])=><option key={v} value={v}>{t(l)}</option>)}</Select></label>
    <button disabled={working} className="btn primary block">{t('Review auction')}</button>
   </form>
+  {pin&&<MapPicker initial={location} close={()=>setPin(false)} save={value=>{setLocation(value);setPin(false)}}/>}
   {review&&<div className="review">
     <Photos urls={photos.map(p=>p.url)} title={String(review.get('title'))}/>
     <h3>{String(review.get('title'))}</h3>
